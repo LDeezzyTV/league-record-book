@@ -195,6 +195,29 @@
   .eff:last-child { border-bottom: none; }
   .eff-bar { height: 8px; background: #1e293b; border-radius: 4px; margin-top: 4px; overflow: hidden; }
   .eff-bar i { display: block; height: 100%; background: var(--s1); border-radius: 0 4px 4px 0; }
+  .plink { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: left; text-decoration: underline dotted #475569; text-underline-offset: 3px; }
+  .px-ctl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 8px; margin: 10px 0 4px; }
+  @media (max-width: 560px) { .px-ctl { grid-template-columns: minmax(0, 1fr); } }
+  .px-head { margin-top: 14px; }
+  .px-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
+  @media (max-width: 560px) { .px-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .px-stat { background: rgba(0,0,0,0.25); border-radius: 8px; padding: 8px; text-align: center; }
+  .px-stat span { display: block; font-size: 10px; color: var(--muted); text-transform: uppercase; }
+  .px-stat strong { font-size: 15px; }
+  .px-title { font-size: 12px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; margin: 16px 0 8px; }
+  .wl { display: grid; grid-template-columns: minmax(0, 9em) minmax(0, 1fr) 3.4em; gap: 8px; align-items: center; padding: 4px 0; font-size: 12px; }
+  .wl-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #cbd5e1; }
+  .wl-track { display: flex; gap: 2px; height: 14px; }
+  .wl-track i { display: block; height: 100%; }
+  .wl-track i:first-child { border-radius: 4px 0 0 4px; } .wl-track i:last-child { border-radius: 0 4px 4px 0; } .wl-track i:only-child { border-radius: 4px; }
+  .wl-track .w { background: var(--s1); } .wl-track .l { background: var(--neg); } .wl-track .t { background: #94a3b8; }
+  .wl-val { text-align: right; font-weight: 700; white-space: nowrap; }
+  .cols { display: flex; align-items: flex-end; gap: 10px; min-height: 160px; padding-top: 6px; border-bottom: 1px solid #334155; }
+  .col { flex: 1; max-width: 64px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .col-bar { width: 100%; background: var(--s1); border-radius: 4px 4px 0 0; }
+  .col-val { font-size: 11px; font-weight: 700; color: var(--ink); }
+  .col-yr { font-size: 11px; color: var(--muted); margin-bottom: -20px; padding-top: 6px; }
+  .cols + details { margin-top: 26px; }
   footer { max-width: 640px; margin: 24px auto 0; padding: 0 14px; font-size: 11px; color: #64748b; text-align: center; line-height: 1.6; }
 </style>
 <section id="p-players" hidden>
@@ -222,7 +245,7 @@ const span = ys => !ys.length ? '' : ys.length === 1 ? String(ys[0]) : ys.every(
 const TABS = ['standings', 'seasons', 'rivalries', 'records', 'games', 'players'];
 
 let CFG = {}, H = null, S = null, M = null, MGR = {}, RECAPS = null;
-const ui = { year: null, pyear: 'ALL', pq: '', team: {}, week: {}, gy: 'ALL', q: '', n: 60 };
+const ui = { year: null, pyear: 'ALL', pq: '', pk: null, ppos: 'ALL', team: {}, week: {}, gy: 'ALL', q: '', n: 60 };
 
 async function getJSON(url, fallback) {
   try {
@@ -419,10 +442,12 @@ function build() {
     for (const [pid, x, n, w, l, t, pts] of se.sl.pstats) {
       const fid = se.map?.[x]?.fid ?? x;
       const k = pkey(pid);   // NFL.com and Sleeper number players differently, so join them by name + position
-      const a = players[k] ||= { pid, s: 0, w: 0, l: 0, t: 0, pts: 0, teams: {}, years: new Set() };
+      const a = players[k] ||= { key: k, pid, s: 0, w: 0, l: 0, t: 0, pts: 0, teams: {}, byYear: {}, years: new Set() };
       a.pid = pid;           // seasons run oldest to newest, so the newest ID (current NFL team) wins
       const b = a.teams[fid] ||= { s: 0, w: 0, l: 0, t: 0, pts: 0 };
-      for (const o of [a, b]) { o.s += n; o.w += w; o.l += l; o.t += t; o.pts += pts; }
+      const c = a.byYear[se.y] ||= { s: 0, w: 0, l: 0, t: 0, pts: 0, teams: [] };
+      for (const o of [a, b, c]) { o.s += n; o.w += w; o.l += l; o.t += t; o.pts += pts; }
+      if (!c.teams.includes(fid)) c.teams.push(fid);
       a.years.add(se.y);
     }
   }
@@ -827,41 +852,74 @@ function renderAllTimePlayers() {
   if (!all.length) { $('players-body').innerHTML = '<div class="card muted" style="margin-top:14px">All-time player records show up once lineup data is available.</div>'; return; }
   const wp = a => pct(a.w, a.l, a.t);
   const teamsOf = a => Object.entries(a.teams).sort((x, y) => y[1].s - x[1].s).map(([fid]) => esc(cur(fid))).join(', ');
-  const duos = all.flatMap(a => Object.entries(a.teams).map(([fid, b]) => ({ pid: a.pid, fid, ...b })));
+  const duos = all.flatMap(a => Object.entries(a.teams).map(([fid, b]) => ({ pid: a.pid, key: a.key, fid, ...b })));
   const note = ` <small>· ${ys}, regular season, as a starter</small>`;
-  let h = `<div class="sec-title">🔎 Look Up a Player</div><div class="card"><input type="search" id="pl-q" placeholder="Josh Allen" aria-label="Search players" value="${esc(ui.pq)}"><div id="pl-results"></div></div>`;
+  const pk = (k, html) => `<button type="button" class="plink" data-pk="${esc(k)}">${html}</button>`;
+  if (!M.players[ui.pk]) ui.pk = [...all].sort((a, b) => b.w - a.w)[0].key;
+  let h = `<div class="sec-title">🔎 Player Explorer <small>· ${ys}, regular season, as a starter</small></div>
+    <div class="card" id="px">
+      <div class="pills" id="px-pos" style="margin-top:0">${['ALL', 'QB', 'RB', 'WR', 'TE', 'K', 'DEF'].map(x => `<button type="button" class="pill${ui.ppos === x ? ' on' : ''}" data-pos="${x}">${x === 'ALL' ? 'All' : x}</button>`).join('')}</div>
+      <div class="px-ctl"><input type="search" id="pl-q" placeholder="Filter by name" aria-label="Filter players by name" value="${esc(ui.pq)}">
+      <select id="pl-pick" aria-label="Choose a player"></select></div>
+      <div id="px-body"></div>
+    </div>`;
   h += sec('🏅 Winningest Players' + note, [...all].sort((a, b) => b.w - a.w || wp(b) - wp(a)).slice(0, 10).map((a, i) =>
-    row(`#${i + 1} ${player(a.pid)}`, `${a.s} starts • ${wp(a).toFixed(3)} win% • ${teamsOf(a)}`, rec(a.w, a.l, a.t), 'pts-hi')).join(''));
+    row(`#${i + 1} ${pk(a.key, player(a.pid))}`, `${a.s} starts • ${wp(a).toFixed(3)} win% • ${teamsOf(a)}`, rec(a.w, a.l, a.t), 'pts-hi')).join(''));
   h += sec('📈 Best Win % <small>· 25+ starts</small>', all.filter(a => a.s >= 25).sort((a, b) => wp(b) - wp(a) || b.w - a.w).slice(0, 10).map((a, i) =>
-    row(`#${i + 1} ${player(a.pid)}`, `${rec(a.w, a.l, a.t)} in ${a.s} starts • ${teamsOf(a)}`, wp(a).toFixed(3), 'pts-hi')).join(''));
+    row(`#${i + 1} ${pk(a.key, player(a.pid))}`, `${rec(a.w, a.l, a.t)} in ${a.s} starts • ${teamsOf(a)}`, wp(a).toFixed(3), 'pts-hi')).join(''));
   h += sec('🤝 Best Player-Team Duos <small>· most wins together</small>', [...duos].sort((a, b) => b.w - a.w || pct(b.w, b.l, b.t) - pct(a.w, a.l, a.t)).slice(0, 10).map((d, i) =>
-    row(`#${i + 1} ${player(d.pid)} <span class="vs">with</span> ${esc(cur(d.fid))}`, `${d.s} starts • ${n1(d.pts)} pts`, rec(d.w, d.l, d.t), 'blue')).join(''));
+    row(`#${i + 1} ${pk(d.key, player(d.pid))} <span class="vs">with</span> ${esc(cur(d.fid))}`, `${d.s} starts • ${n1(d.pts)} pts`, rec(d.w, d.l, d.t), 'blue')).join(''));
   h += sec('💯 All-Time Leading Scorers' + note, [...all].sort((a, b) => b.pts - a.pts).slice(0, 10).map((a, i) =>
-    row(`#${i + 1} ${player(a.pid)}`, `${a.s} starts • ${f2(a.pts / a.s)} per start • ${rec(a.w, a.l, a.t)} • ${teamsOf(a)}`, n1(a.pts), 'pts-hi')).join(''));
+    row(`#${i + 1} ${pk(a.key, player(a.pid))}`, `${a.s} starts • ${f2(a.pts / a.s)} per start • ${rec(a.w, a.l, a.t)} • ${teamsOf(a)}`, n1(a.pts), 'pts-hi')).join(''));
   h += sec('🧳 Most Traveled <small>· started by the most different teams</small>', [...all].sort((a, b) => Object.keys(b.teams).length - Object.keys(a.teams).length || b.s - a.s).slice(0, 5).map((a, i) =>
-    row(`#${i + 1} ${player(a.pid)}`, teamsOf(a), Object.keys(a.teams).length + ' teams', 'purple')).join(''));
+    row(`#${i + 1} ${pk(a.key, player(a.pid))}`, teamsOf(a), Object.keys(a.teams).length + ' teams', 'purple')).join(''));
   h += sec('🏛️ Team Legends <small>· each team\'s all-time top scorer</small>', M.list.map(f => {
     const top = duos.filter(d => d.fid === f.id).sort((a, b) => b.pts - a.pts);
     if (!top.length) return '';
     const [a, ...rest] = top;
-    return row(`${esc(f.name)}${mgr(f.id, true)}<div style="font-weight:600;margin-top:3px">${player(a.pid)}</div>`,
+    return row(`${esc(f.name)}${mgr(f.id, true)}<div style="font-weight:600;margin-top:3px">${pk(a.key, player(a.pid))}</div>`,
       `${rec(a.w, a.l, a.t)} in ${a.s} starts${rest.length ? ' • next: ' + rest.slice(0, 2).map(d => `${esc(playerName(d.pid))} ${n1(d.pts)}`).join(', ') : ''}`, n1(a.pts), 'pts-hi');
   }).join(''));
   $('players-body').innerHTML = h;
-  renderPlayerSearch();
+  renderExplorer();
 }
 
-function renderPlayerSearch() {
-  const out = $('pl-results');
-  if (!out) return;
+function renderExplorer() {
+  const sel = $('pl-pick');
+  if (!sel) return;
   const q = ui.pq.trim().toLowerCase();
-  if (q.length < 2) { out.innerHTML = '<div class="rec-meta" style="margin-top:8px">Type a name to see how every team did with him in their lineup.</div>'; return; }
-  const hits = Object.values(M.players).filter(a => playerName(a.pid).toLowerCase().includes(q)).sort((a, b) => b.s - a.s).slice(0, 8);
-  out.innerHTML = hits.length ? hits.map(a => `<div style="margin-top:12px">
-      <div class="rec-main">${player(a.pid)}</div>
-      <div class="rec-meta">${rec(a.w, a.l, a.t)} in ${a.s} starts • ${n1(a.pts)} pts • ${span([...a.years].sort((x, y) => x - y))}</div>
-      ${Object.entries(a.teams).sort((x, y) => y[1].s - x[1].s).map(([fid, b]) => `<div class="mini" style="grid-template-columns:minmax(0,1fr) auto auto"><span>${esc(cur(fid))}</span><span>${rec(b.w, b.l, b.t)}</span><span>${b.s} starts</span></div>`).join('')}
-    </div>`).join('') : '<div class="rec-meta" style="margin-top:8px">No one by that name has started for any team.</div>';
+  const opts = Object.values(M.players)
+    .filter(a => (ui.ppos === 'ALL' || (S?.players?.[a.pid] || H?.players?.[a.pid] || [])[1] === ui.ppos) && (!q || playerName(a.pid).toLowerCase().includes(q)))
+    .sort((a, b) => b.s - a.s || playerName(a.pid).localeCompare(playerName(b.pid)));
+  if (opts.length && !opts.some(a => a.key === ui.pk)) ui.pk = opts[0].key;
+  sel.innerHTML = opts.length ? opts.map(a => `<option value="${esc(a.key)}"${a.key === ui.pk ? ' selected' : ''}>${esc(playerName(a.pid))} · ${esc((S?.players?.[a.pid] || H?.players?.[a.pid] || [])[1] || '')} · ${a.s} starts</option>`).join('') : '<option>No players match</option>';
+  for (const b of document.querySelectorAll('#px-pos .pill')) b.classList.toggle('on', b.dataset.pos === ui.ppos);
+  renderPxBody(opts.length ? M.players[ui.pk] : null);
+}
+
+function renderPxBody(a) {
+  const box = $('px-body');
+  if (!a) { box.innerHTML = '<div class="rec-meta" style="margin-top:10px">No one matches that filter.</div>'; return; }
+  const teams = Object.entries(a.teams).sort((x, y) => (y[1].w + y[1].l + y[1].t) - (x[1].w + x[1].l + x[1].t));
+  const maxG = Math.max(...teams.map(([, b]) => b.w + b.l + b.t));
+  const ys = Object.keys(a.byYear).map(Number).sort((x, y) => x - y);
+  const maxP = Math.max(...ys.map(y => a.byYear[y].pts));
+  const stat = (k, v) => `<div class="px-stat"><span>${k}</span><strong>${v}</strong></div>`;
+  box.innerHTML = `
+    <div class="px-head"><div class="rec-main" style="font-size:18px">${player(a.pid)}</div><div class="rec-meta">${span(ys)} • started by ${teams.length} team${teams.length === 1 ? '' : 's'}</div></div>
+    <div class="px-stats">${stat('Record', rec(a.w, a.l, a.t))}${stat('Win %', pct(a.w, a.l, a.t).toFixed(3))}${stat('Starts', a.s)}${stat('Points', n1(a.pts))}${stat('Per start', f2(a.pts / a.s))}</div>
+    <div class="px-title">Record with each team</div>
+    <div class="legend"><span><i style="border-color:var(--s1);border-top-width:8px"></i>Wins</span><span><i style="border-color:var(--neg);border-top-width:8px"></i>Losses</span></div>
+    ${teams.map(([fid, b]) => `<div class="wl" title="${esc(cur(fid))}: ${rec(b.w, b.l, b.t)} in ${b.s} starts, ${n1(b.pts)} pts">
+      <span class="wl-name">${esc(cur(fid))}</span>
+      <div class="wl-track">${b.w ? `<i class="w" style="width:${(b.w / maxG * 100).toFixed(1)}%"></i>` : ''}${b.t ? `<i class="t" style="width:${(b.t / maxG * 100).toFixed(1)}%"></i>` : ''}${b.l ? `<i class="l" style="width:${(b.l / maxG * 100).toFixed(1)}%"></i>` : ''}</div>
+      <span class="wl-val">${rec(b.w, b.l, b.t)}</span></div>`).join('')}
+    <div class="px-title">Points by season</div>
+    <div class="cols">${ys.map(y => { const c = a.byYear[y]; return `<div class="col" title="${y}: ${n1(c.pts)} pts, ${rec(c.w, c.l, c.t)} in ${c.s} starts for ${c.teams.map(cur).join(', ')}">
+      <span class="col-val">${Math.round(c.pts)}</span><div class="col-bar" style="height:${Math.max(4, c.pts / maxP * 120).toFixed(0)}px"></div><span class="col-yr">${y}</span></div>`; }).join('')}</div>
+    <details><summary>Season by season</summary><table class="data"><thead><tr><th>Season</th><th>Team</th><th>Record</th><th>Starts</th><th>Pts</th></tr></thead><tbody>
+      ${ys.map(y => { const c = a.byYear[y]; return `<tr><td>${y}</td><td style="text-align:left">${c.teams.map(f => esc(cur(f))).join(', ')}</td><td>${rec(c.w, c.l, c.t)}</td><td>${c.s}</td><td>${n1(c.pts)}</td></tr>`; }).join('')}
+    </tbody></table></details>`;
 }
 
 /* ------------------------------------------------------------------ tabs + start */
@@ -884,7 +942,14 @@ $('pick-a').addEventListener('change', renderPicker);
 $('pick-b').addEventListener('change', renderPicker);
 $('season-pills').addEventListener('click', e => { const b = e.target.closest('.pill'); if (b) { ui.year = +b.dataset.y; renderSeasons(); } });
 $('player-pills').addEventListener('click', e => { const b = e.target.closest('.pill'); if (b) { ui.pyear = b.dataset.y === 'ALL' ? 'ALL' : +b.dataset.y; renderPlayers(); } });
-$('players-body').addEventListener('input', e => { if (e.target.id === 'pl-q') { ui.pq = e.target.value; renderPlayerSearch(); } });
+$('players-body').addEventListener('input', e => { if (e.target.id === 'pl-q') { ui.pq = e.target.value; renderExplorer(); } });
+$('players-body').addEventListener('change', e => { if (e.target.id === 'pl-pick') { ui.pk = e.target.value; renderPxBody(M.players[ui.pk]); } });
+$('players-body').addEventListener('click', e => {
+  const pos = e.target.closest('#px-pos .pill');
+  if (pos) { ui.ppos = pos.dataset.pos; renderExplorer(); return; }
+  const link = e.target.closest('.plink');
+  if (link) { ui.pk = link.dataset.pk; ui.pq = ''; ui.ppos = 'ALL'; $('pl-q').value = ''; renderExplorer(); $('px').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+});
 $('game-years').addEventListener('click', e => { const b = e.target.closest('.pill'); if (b) { ui.gy = b.dataset.y === 'ALL' ? 'ALL' : +b.dataset.y; ui.n = 60; renderGames(); } });
 $('game-q').addEventListener('input', e => { ui.q = e.target.value; ui.n = 60; renderGames(); });
 $('game-more').addEventListener('click', () => { ui.n += 60; renderGames(); });
