@@ -152,7 +152,7 @@ def download_season(L, state, need):
         u = users.get(r.get("owner_id")) or {}
         s["teams"].append({
             "rid": r["roster_id"], "uid": r.get("owner_id"), "user": u.get("display_name") or "",
-            "team": (u.get("metadata") or {}).get("team_name") or u.get("display_name") or f"Team {r['roster_id']}",
+            "team": ((u.get("metadata") or {}).get("team_name") or u.get("display_name") or f"Team {r['roster_id']}").strip(),
         })
 
     for w in range(1, s["through_all"] + 1):

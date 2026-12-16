@@ -236,22 +236,24 @@ async function getJSON(url, fallback) {
 }
 
 /* ------------------------------------------------------------------ who is who on Sleeper */
+// match names loosely: ignore spaces, punctuation and capitals ("BidenSniffsHair" = "Biden Sniffs Hair")
+const norm = s => String(s ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
 function linkSleeper() {
   const link = new Map();
-  for (const m of CFG.managers || []) for (const k of String(m.sleeper || '').split(',')) if (k.trim()) link.set(k.trim().toLowerCase(), m.id);
+  for (const m of CFG.managers || []) for (const k of String(m.sleeper || '').split(',')) if (norm(k)) link.set(norm(k), m.id);
   const byName = new Map(), dup = new Set();
-  for (const f of H.franchises) for (const nm of new Set(Object.values(f.names).map(s => s.toLowerCase()))) {
+  for (const f of H.franchises) for (const nm of new Set(Object.values(f.names).map(norm))) {
     if (byName.has(nm) && byName.get(nm) !== f.id) dup.add(nm);
     byName.set(nm, f.id);
   }
   for (const d of dup) byName.delete(d);
   const unlinked = new Map(), out = [];
   for (const s of S?.seasons || []) {
-    const teams = s.teams.map(t => ({ ...t, fid: link.get(String(t.user || '').toLowerCase()) || link.get(String(t.uid || '')) }));
+    const teams = s.teams.map(t => ({ ...t, team: String(t.team).trim(), fid: link.get(norm(t.user)) || link.get(norm(t.uid)) }));
     const claimed = new Set(teams.map(t => t.fid).filter(Boolean));
     const map = {};
     for (const t of teams) {
-      if (!t.fid) { const g = byName.get(String(t.team).toLowerCase()); if (g && !claimed.has(g)) { t.fid = g; claimed.add(g); } }
+      if (!t.fid) { const g = byName.get(norm(t.team)) || byName.get(norm(t.user)); if (g && !claimed.has(g)) { t.fid = g; claimed.add(g); } }
       if (!t.fid) { t.fid = t.uid ? 'sl-' + t.uid : `sl-r${t.rid}-${s.season}`; unlinked.set(t.fid, { team: t.team, user: t.user || 'no owner' }); }
       map[t.rid] = t;
     }
