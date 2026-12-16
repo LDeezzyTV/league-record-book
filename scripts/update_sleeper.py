@@ -210,7 +210,7 @@ def build_season(s, players):
     out = {"season": s["season"], "league_id": s["lid"], "name": s["L"].get("name"), "status": s["status"],
            "last_reg": s["last_reg"], "through_reg": through_reg, "through_all": through_all,
            "teams": s["teams"], "games": [], "playoffs": [], "champion": None, "runner_up": None,
-           "lineups": {}, "mvps": {}, "player_weeks": [], "trades": [], "pickups": [], "faab": {}, "draft": [], "pstats": [], "playoff_teams": []}
+           "lineups": {}, "mvps": {}, "player_weeks": [], "trades": [], "pickups": [], "faab": {}, "draft": [], "pstats": [], "playoff_teams": [], "bracket": []}
 
     for p in s["picks"]:   # draft metadata names anyone Sleeper's list didn't have
         md, pid = p.get("metadata") or {}, p["player_id"]
@@ -247,6 +247,9 @@ def build_season(s, players):
     out["playoffs"].sort(key=lambda g: (g["r"], {"Championship": 0, "3rd place": 1}.get(g["label"], 2)))
     # every team placed in the winners bracket (byes included), so the site can tell who missed
     out["playoff_teams"] = sorted({m[k] for m in s["bracket"] for k in ("t1", "t2") if isinstance(m.get(k), int)})
+    # the bracket's shape (who plays whom, byes, where each team came from) so the site can draw it
+    out["bracket"] = [{k: m[k] for k in ("r", "m", "t1", "t2", "w", "l", "p", "t1_from", "t2_from") if m.get(k) is not None}
+                      for m in s["bracket"] if isinstance(m, dict)]
 
     # Best possible lineup each week
     def positions(pid):

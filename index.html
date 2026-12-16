@@ -169,13 +169,42 @@
   <div class="card">
     <input type="search" id="game-q" placeholder="Search a team, week or score" aria-label="Search games">
     <div class="pills" id="game-years" style="margin-top:10px"></div>
+    <div class="pills weeks" id="game-weeks" hidden></div>
+    <div class="rec-meta" id="game-weeks-note" hidden></div>
   </div>
+  <div id="game-bracket"></div>
   <div class="sec-title" id="game-count"></div>
   <div class="card" id="game-list"></div>
   <button class="pill" id="game-more" style="width:100%" hidden>Show more</button>
 </section>
 
 <style>
+  .pills.weeks { margin-top: 8px; }
+  .pills.weeks .pill { padding: 7px 12px; font-size: 12px; min-height: 36px; }
+  #game-weeks-note { margin-top: 6px; }
+  .br-champ { font-size: 13px; font-weight: 700; color: var(--gold); margin-bottom: 12px; }
+  .bracket-scroll { overflow-x: auto; padding-bottom: 4px; }
+  .bracket { position: relative; display: flex; gap: 26px; width: max-content; }
+  .br-col { display: flex; flex-direction: column; width: 168px; flex: none; }
+  .br-h { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: var(--muted); text-align: center; margin-bottom: 4px; }
+  .br-body { flex: 1; display: flex; flex-direction: column; justify-content: space-around; }
+  .br-slot { padding: 5px 0; }
+  .br-m { position: relative; z-index: 1; display: block; width: 100%; padding: 0; text-align: left; font: inherit; color: var(--ink); background: #0b1220; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  button.br-m { cursor: pointer; }
+  button.br-m:hover { border-color: #475569; }
+  .br-m.final { border-color: rgba(251,191,36,0.65); }
+  .br-m.bye, .br-m.tbd { border-style: dashed; background: transparent; }
+  .br-t { display: flex; align-items: center; gap: 6px; padding: 5px 9px; min-height: 31px; font-size: 12px; line-height: 1.25; }
+  .br-t + .br-t { border-top: 1px solid var(--line); }
+  .br-t .nm { flex: 1; min-width: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+  .br-t .sc { font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .br-t.win { font-weight: 800; }
+  .br-t.win .sc { color: var(--blue); }
+  .br-t.lose, .br-t.dim { color: var(--muted); }
+  .br-note { display: block; font-size: 10px; color: var(--muted); padding: 0 9px 6px; }
+  .br-lines { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 0; overflow: visible; }
+  .br-hint { margin: -4px 0 8px; }
+  .rec-row.flash { background: rgba(56,189,248,0.12); border-radius: 8px; transition: background 1.2s; }
   .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   @media (max-width: 560px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
   .grid2 .card { margin-bottom: 0; }
@@ -275,7 +304,7 @@ const TABS = ['standings', 'seasons', 'rivalries', 'records', 'games', 'players'
 
 let CFG = {}, H = null, S = null, M = null, MGR = {}, RECAPS = null, OWN = { unknown: [], issues: [] };
 const unk = id => /^o\d{4}-\d+$/.test(String(id));   // an older NFL.com team nobody has claimed yet
-const ui = { ff: null, year: null, pyear: 'ALL', pq: '', pk: null, ppos: 'ALL', tf: null, tsort: 's', tall: false, team: {}, week: {}, gy: 'ALL', q: '', n: 60 };
+const ui = { ff: null, year: null, pyear: 'ALL', pq: '', pk: null, ppos: 'ALL', tf: null, tsort: 's', tall: false, team: {}, week: {}, gy: 'ALL', gw: null, q: '', n: 60 };
 
 async function getJSON(url, fallback) {
   try {
@@ -852,24 +881,144 @@ function renderRecords() {
   $('records').innerHTML = h;
 }
 
+/* ------------------------------------------------------------------ playoff bracket */
+// A tree with the championship at the root. Each matchup's kids are where its two teams came from:
+// the game they won, a bye, or (while the playoffs are on) a game nobody has played yet.
+function bracketOf(se) {
+  const nm = id => se.rows?.find(r => r.id === id)?.name || cur(id);
+  const champ = M.champs[se.y] ?? null;
+  const B = se.sl?.bracket;
+  if (se.src === 'Sleeper' && B?.length) {
+    const F = rid => typeof rid === 'number' ? se.map?.[rid]?.fid ?? null : null;
+    const N = rid => typeof rid === 'number' ? se.map?.[rid]?.team ?? null : null;
+    const byM = Object.fromEntries(B.map(m => [m.m, m]));
+    const R = Math.max(...B.map(m => m.r));
+    const top = B.find(m => m.r === R && m.p === 1) || B.find(m => m.r === R && !m.p);
+    if (!top) return null;
+    const build = m => {
+      const a = F(m.t1), b = F(m.t2);
+      const g = a && b ? se.playoffs.find(p => p.r === m.r && [p.a, p.b].includes(a) && [p.a, p.b].includes(b)) : null;
+      const n = { a, b, an: N(m.t1), bn: N(m.t2), win: typeof m.w === 'number' ? F(m.w) : null,
+        ap: g ? (g.a === a ? g.ap : g.bp) : null, bp: g ? (g.a === a ? g.bp : g.ap) : null };
+      if (m.r > 1) n.kids = ['1', '2'].map(i => {
+        const t = m['t' + i], from = m[`t${i}_from`] ?? (t && typeof t === 'object' ? t : null);
+        const src = from?.w != null ? byM[from.w] : typeof t === 'number' ? B.find(x => x.r === m.r - 1 && x.w === t && !x.p) : null;
+        return src ? build(src) : typeof t === 'number' ? { bye: true, a: F(t), an: N(t) } : { tbd: true };
+      });
+      return n;
+    };
+    return Object.assign(build(top), { final: true });
+  }
+  // NFL.com seasons: rebuild the tree from the games themselves
+  const P = se.playoffs || [], q = P.filter(p => p.label === 'Quarterfinal'), s = P.filter(p => p.label === 'Semifinal'), f = P.find(p => p.label === 'Championship');
+  if (s.length !== 2) return null;
+  const key = p => p.week != null ? [se.y, p.week, ...[p.ra ?? p.a, p.rb ?? p.b].sort()].join('|') : null;
+  const node = p => ({ a: p.a, b: p.b, an: p.an, bn: p.bn, ap: p.ap, bp: p.bp, win: p.win, k: key(p) });
+  const won = (gs, t) => gs.find(g => g.win === t);
+  const semi = g => ({ ...node(g), kids: q.length ? [g.a, g.b].map(t => won(q, t) ? node(won(q, t)) : { bye: true, a: t, an: nm(t) }) : undefined });
+  const root = f ? node(f) : { a: s[0].win, b: s[1].win, an: nm(s[0].win), bn: nm(s[1].win), win: [s[0].win, s[1].win].includes(champ) ? champ : null, ap: null, bp: null, missing: true };
+  root.kids = [root.a, root.b].map(t => won(s, t) ? semi(won(s, t)) : { tbd: true });
+  return Object.assign(root, { final: true });
+}
+
+function bracketHTML(root, se) {
+  const champ = M.champs[se.y] ?? null, cols = [];
+  const depth = n => n.kids ? 1 + Math.max(...n.kids.map(depth)) : 0;
+  const D = depth(root);
+  let uid = 0;
+  const place = (n, d, parent) => {
+    n.id = `bm${uid++}`; n.parent = parent;
+    (cols[D - d] ||= []).push(n);
+    for (const k of n.kids || []) place(k, d + 1, n.id);
+  };
+  place(root, 0, null);
+  const names = ['Championship', 'Semifinals', 'Quarterfinals', 'First round'];
+  // gold line = the champion's road to the title
+  const onRoad = n => champ != null && (n.bye ? n.a === champ : n.win === champ);
+  const team = (n, side) => {
+    const id = n[side], nm = n[side + 'n'], pts = n[side + 'p'];
+    const st = n.win == null ? '' : n.win === id ? ' win' : ' lose';
+    return `<span class="br-t${st}"><span class="nm">${n.final && n.win === id && id ? '🏆 ' : ''}${esc(nm || 'TBD')}</span>${pts != null ? `<span class="sc">${f2(pts)}</span>` : ''}</span>`;
+  };
+  const box = n => {
+    const attrs = `id="${n.id}"${n.parent ? ` data-p="${n.parent}"` : ''}${onRoad(n) ? ' data-c="1"' : ''}`;
+    if (n.bye) return `<div class="br-m bye" ${attrs}><span class="br-t"><span class="nm">${esc(n.an || 'TBD')}</span></span><span class="br-t dim"><span class="nm">Bye</span></span></div>`;
+    if (n.tbd) return `<div class="br-m tbd" ${attrs}><span class="br-t dim"><span class="nm">TBD</span></span><span class="br-t dim"><span class="nm">TBD</span></span></div>`;
+    const inner = team(n, 'a') + team(n, 'b') + (n.missing ? `<span class="br-note">Final's score isn't in NFL.com's archive</span>` : '');
+    return n.k ? `<button type="button" class="br-m${n.final ? ' final' : ''}" data-k="${esc(n.k)}" ${attrs} title="Show this game">${inner}</button>` : `<div class="br-m${n.final ? ' final' : ''}" ${attrs}>${inner}</div>`;
+  };
+  return `<div class="rec-meta br-hint" hidden>Swipe sideways to see the whole bracket →</div><div class="bracket-scroll"><div class="bracket">${cols.map((c, i) => `<div class="br-col"><div class="br-h">${names[D - i] || 'Round ' + (i + 1)}</div><div class="br-body">${c.map(n => `<div class="br-slot">${box(n)}</div>`).join('')}</div></div>`).join('')}<svg class="br-lines" aria-hidden="true"></svg></div></div>`;
+}
+
+function drawBracket() {
+  const br = document.querySelector('#game-bracket .bracket');
+  if (!br || $('p-games').hidden) return;
+  const svg = br.querySelector('.br-lines'), o = br.getBoundingClientRect();
+  svg.setAttribute('width', br.offsetWidth); svg.setAttribute('height', br.offsetHeight);
+  const d = { gray: '', gold: '' };
+  for (const el of br.querySelectorAll('.br-m[data-p]')) {
+    const p = br.querySelector('#' + el.dataset.p);
+    if (!p) continue;
+    const a = el.getBoundingClientRect(), b = p.getBoundingClientRect();
+    const x1 = a.right - o.left, y1 = a.top + a.height / 2 - o.top, x2 = b.left - o.left, y2 = b.top + b.height / 2 - o.top, xm = (x1 + x2) / 2;
+    d[el.dataset.c ? 'gold' : 'gray'] += `M${x1.toFixed(1)},${y1.toFixed(1)}H${xm.toFixed(1)}V${y2.toFixed(1)}H${x2.toFixed(1)}`;
+  }
+  svg.innerHTML = `<path d="${d.gray}" fill="none" stroke="#475569" stroke-width="1.5"/><path d="${d.gold}" fill="none" stroke="#fbbf24" stroke-width="2"/>`;
+  const sc = br.parentElement;
+  document.querySelector('#game-bracket .br-hint').hidden = sc.scrollWidth <= sc.clientWidth + 2;
+}
+
 /* ------------------------------------------------------------------ games */
 function renderGames() {
   const all = M.covered.flatMap(y => [...M.SE[y].games.map(g => ({ ...g })), ...M.SE[y].playoffs.map(p => ({ ...p, w: p.label, po: true }))]);
   const ys = [...M.covered].reverse();
   $('game-years').innerHTML = ['ALL', ...ys].map(y => `<button class="pill${String(y) === String(ui.gy) ? ' on' : ''}" data-y="${y}">${y === 'ALL' ? 'All' : y}</button>`).join('');
   const q = ui.q.toLowerCase().trim();
-  const hits = all.filter(g => (ui.gy === 'ALL' || String(g.y) === String(ui.gy)) && (!q || `${g.y} week ${g.w} wk ${g.w} ${g.an} ${g.bn} ${cur(g.a)} ${cur(g.b)} ${[g.a, g.b].map(i => `${MGR[i]?.sleeper || ''} ${MGR[i]?.name || ''}`).join(' ')} ${g.ap} ${g.bp} ${g.po ? 'playoffs ' + g.label : ''}`.toLowerCase().includes(q)))
+  // one season picked: a row of week buttons, plus Playoffs (with the bracket)
+  const se = ui.gy !== 'ALL' && M.covered.includes(ui.gy) ? M.SE[ui.gy] : null;
+  const tree = se ? bracketOf(se) : null;
+  if (se) {
+    const hasPO = !!(se.playoffs.length || tree);
+    const opts = ['ALL', ...se.weeks, ...(hasPO ? ['PO'] : [])];
+    if (!opts.includes(ui.gw)) {
+      const live = se.src === 'Sleeper' && se.champ == null && se.sl?.status !== 'complete';
+      ui.gw = live ? (se.final && hasPO ? 'PO' : se.weeks[se.weeks.length - 1]) : se.weeks[0];
+    }
+    $('game-weeks').innerHTML = opts.map(w => `<button type="button" class="pill${!q && w === ui.gw ? ' on' : ''}" data-w="${w}">${w === 'ALL' ? 'All' : w === 'PO' ? 'Playoffs' : 'Wk ' + w}</button>`).join('');
+    const gone = se.src !== 'Sleeper' ? H.missing?.[se.y] || [] : [];
+    $('game-weeks-note').textContent = gone.length ? `Week ${gone.join(' and ')} isn't in NFL.com's archive anymore.` : '';
+    $('game-weeks-note').hidden = !gone.length;
+  } else {
+    $('game-weeks').innerHTML = ''; $('game-weeks-note').hidden = true;
+  }
+  $('game-weeks').hidden = !se;
+  const gw = se && !q ? ui.gw : 'ALL';
+  const champ = se ? M.champs[se.y] : null;
+  $('game-bracket').innerHTML = gw === 'PO' && tree ? sec(`🏟️ ${se.y} Playoff Bracket`, (champ != null ? `<div class="br-champ">🏆 Champion: ${lbl(champ, M.fr[champ]?.names[se.y])}${mgr(champ, true)}</div>` : '') + bracketHTML(tree, se)) : '';
+  const hits = all.filter(g => (ui.gy === 'ALL' || String(g.y) === String(ui.gy)) && (gw === 'ALL' || (gw === 'PO' ? g.po : !g.po && g.w === gw)) && (!q || `${g.y} week ${g.w} wk ${g.w} ${g.an} ${g.bn} ${cur(g.a)} ${cur(g.b)} ${[g.a, g.b].map(i => `${MGR[i]?.sleeper || ''} ${MGR[i]?.name || ''}`).join(' ')} ${g.ap} ${g.bp} ${g.po ? 'playoffs ' + g.label : ''}`.toLowerCase().includes(q)))
     .sort((a, b) => b.y - a.y || (b.po ? 99 + (b.r || 0) : b.w) - (a.po ? 99 + (a.r || 0) : a.w));
-  $('game-count').innerHTML = `Showing ${Math.min(hits.length, ui.n)} of ${hits.length} games${partial()}`;
+  let head = `Showing ${Math.min(hits.length, ui.n)} of ${hits.length} games${partial()}`;
+  if (typeof gw === 'number' && hits.length) {
+    const top = hits.flatMap(g => [[g.a, g.an, g.ap], [g.b, g.bn, g.bp]]).reduce((x, y) => y[2] > x[2] ? y : x);
+    head = `${se.y} Week ${gw} · ${hits.length} games <small>· top score ${esc(top[1])} ${f2(top[2])}</small>`;
+  } else if (gw === 'PO') head = `${se.y} Playoffs · ${hits.length} game${hits.length === 1 ? '' : 's'}${hits.length ? '' : ' played so far'}`;
+  $('game-count').innerHTML = head;
   $('game-list').innerHTML = hits.length ? hits.slice(0, ui.n).map(g => {
     const aw = g.po ? g.win === g.a : g.ap >= g.bp;
     const [wid, wn, wp, lid, ln, lp] = aw ? [g.a, g.an, g.ap, g.b, g.bn, g.bp] : [g.b, g.bn, g.bp, g.a, g.an, g.ap];
-    const rc = RECAPS?.[[g.y, g.po ? g.week : g.w, ...[g.ra ?? g.a, g.rb ?? g.b].sort()].join('|')];
+    const k = [g.y, g.po ? g.week : g.w, ...[g.ra ?? g.a, g.rb ?? g.b].sort()].join('|');
+    const rc = RECAPS?.[k];
     const recap = rc ? `<details class="recap"><summary>Read the recap</summary><strong>${esc(rc.t)}</strong>${rc.p.map(t => `<p>${esc(t)}</p>`).join('')}</details>` : '';
-    return row(`${lbl(wid, wn)} <span class="vs">def.</span> ${lbl(lid, ln)}`, `${g.y} ${g.po ? `<span class="badge b-po">${esc(g.label)}</span>` : `Wk ${g.w}`} • Margin ${f2(Math.abs(wp - lp))}`, `${f2(wp)} - ${f2(lp)}`, 'blue', recap);
+    return row(`${lbl(wid, wn)} <span class="vs">def.</span> ${lbl(lid, ln)}`, `${g.y} ${g.po ? `<span class="badge b-po">${esc(g.label)}</span>` : `Wk ${g.w}`} • Margin ${f2(Math.abs(wp - lp))}`, `${f2(wp)} - ${f2(lp)}`, 'blue', recap).replace('<div class="rec-row', `<div data-k="${esc(k)}" class="rec-row`);
   }).join('') : '<div class="muted">No games match.</div>';
   $('game-more').hidden = hits.length <= ui.n;
+  if (gw === 'PO' && !hits.length) $('game-list').innerHTML = '<div class="muted">Playoff scores show up here as each round finishes.</div>';
   if (!M.covered.length) $('game-list').innerHTML = '<div class="muted">Game-by-game results show up here once Sleeper games are played or the full NFL.com history is added.</div>';
+  requestAnimationFrame(() => { drawBracket(); for (const id of ['game-years', 'game-weeks']) centerPill($(id)); });
+}
+function centerPill(row) {
+  const b = row?.querySelector('.pill.on');
+  if (b && row.scrollWidth > row.clientWidth) row.scrollLeft = b.offsetLeft - row.offsetLeft - (row.clientWidth - b.offsetWidth) / 2;
 }
 
 /* ------------------------------------------------------------------ players (Sleeper) */
@@ -1171,6 +1320,7 @@ function show() {
   }
   if (t === 'teams') drawRankChart();
   if (t === 'seasons') drawScores();
+  if (t === 'games') { drawBracket(); centerPill($('game-years')); centerPill($('game-weeks')); }
   if (t === 'games' && !RECAPS && H?.full) getJSON('data/recaps.json', {}).then(r => { RECAPS = r; renderGames(); });
 }
 
@@ -1197,7 +1347,24 @@ $('players-body').addEventListener('click', e => {
   const link = e.target.closest('.plink');
   if (link) { ui.pk = link.dataset.pk; ui.pq = ''; ui.ppos = 'ALL'; $('pl-q').value = ''; renderExplorer(); $('px').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
 });
-$('game-years').addEventListener('click', e => { const b = e.target.closest('.pill'); if (b) { ui.gy = b.dataset.y === 'ALL' ? 'ALL' : +b.dataset.y; ui.n = 60; renderGames(); } });
+$('game-years').addEventListener('click', e => { const b = e.target.closest('.pill'); if (b) { ui.gy = b.dataset.y === 'ALL' ? 'ALL' : +b.dataset.y; ui.gw = null; ui.n = 60; renderGames(); } });
+$('game-weeks').addEventListener('click', e => {
+  const b = e.target.closest('.pill');
+  if (!b) return;
+  const w = b.dataset.w;
+  ui.gw = w === 'ALL' || w === 'PO' ? w : +w; ui.n = 60;
+  if (ui.q) { ui.q = ''; $('game-q').value = ''; }
+  renderGames();
+});
+$('game-bracket').addEventListener('click', e => {
+  const m = e.target.closest('.br-m[data-k]');
+  const r = m && [...document.querySelectorAll('#game-list .rec-row')].find(x => x.dataset.k === m.dataset.k);
+  if (!r) return;
+  const d = r.querySelector('details.recap');
+  if (d) d.open = true;
+  r.classList.add('flash'); setTimeout(() => r.classList.remove('flash'), 1400);
+  r.scrollIntoView({ behavior: 'smooth', block: 'center' });
+});
 $('game-q').addEventListener('input', e => { ui.q = e.target.value; ui.n = 60; renderGames(); });
 $('game-more').addEventListener('click', () => { ui.n += 60; renderGames(); });
 $('p-seasons').addEventListener('change', e => {
@@ -1211,7 +1378,7 @@ $('p-teams').addEventListener('click', e => {
   if (link) { ui.pk = link.dataset.pk; ui.pq = ''; ui.ppos = 'ALL'; ui.pyear = 'ALL'; location.hash = 'players'; renderPlayers(); setTimeout(() => $('px')?.scrollIntoView({ block: 'start' }), 50); return; }
   if (e.target.closest('#ff-all-players')) { ui.tf = ui.ff; ui.tsort = 's'; ui.tall = true; ui.pyear = 'ALL'; location.hash = 'players'; renderPlayers(); setTimeout(() => $('tx')?.scrollIntoView({ block: 'start' }), 50); }
 });
-const ro = new ResizeObserver(() => { if (!$('p-seasons').hidden) drawScores(); if (!$('p-teams').hidden) drawRankChart(); });
+const ro = new ResizeObserver(() => { if (!$('p-seasons').hidden) drawScores(); if (!$('p-teams').hidden) drawRankChart(); if (!$('p-games').hidden) drawBracket(); });
 ro.observe(document.querySelector('.container'));
 
 (async () => {
