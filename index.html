@@ -222,7 +222,7 @@ const span = ys => !ys.length ? '' : ys.length === 1 ? String(ys[0]) : ys.every(
 const TABS = ['standings', 'seasons', 'rivalries', 'records', 'games', 'players'];
 
 let CFG = {}, H = null, S = null, M = null, MGR = {}, RECAPS = null;
-const ui = { year: null, pyear: null, team: {}, week: {}, gy: 'ALL', q: '', n: 60 };
+const ui = { year: null, pyear: 'ALL', pq: '', team: {}, week: {}, gy: 'ALL', q: '', n: 60 };
 
 async function getJSON(url, fallback) {
   try {
@@ -406,9 +406,24 @@ function build() {
     if (run) { if (run.res !== 'T') streaks.push(run); current[f.id] = run; }
   }
 
+  // every player's record as a starter, all time and per team (regular season)
+  const players = {}, pYears = [];
+  for (const se of Object.values(SE)) {
+    if (!se.sl?.pstats?.length) continue;
+    pYears.push(se.y);
+    for (const [pid, x, n, w, l, t, pts] of se.sl.pstats) {
+      const fid = se.map?.[x]?.fid ?? x;
+      const a = players[pid] ||= { pid, s: 0, w: 0, l: 0, t: 0, pts: 0, teams: {}, years: new Set() };
+      const b = a.teams[fid] ||= { s: 0, w: 0, l: 0, t: 0, pts: 0 };
+      for (const o of [a, b]) { o.s += n; o.w += w; o.l += l; o.t += t; o.pts += pts; }
+      a.years.add(se.y);
+    }
+  }
+  pYears.sort((a, b) => a - b);
+
   const years = Object.keys(SE).map(Number).sort((a, b) => a - b);
   const totalReg = Object.values(SE).reduce((a, se) => a + (se.games ? se.games.length : se.rows.reduce((x, r) => x + r.w + r.l + r.t, 0) / 2), 0);
-  return { fr, list, hh, SE, years, covered, candidates, champs, streaks, current, totalReg, unlinked: L.unlinked };
+  return { fr, list, hh, SE, years, covered, candidates, champs, streaks, current, totalReg, unlinked: L.unlinked, players, pYears };
 }
 
 /* ------------------------------------------------------------------ display helpers */
@@ -421,6 +436,7 @@ const player = (pid, withPos = true) => {
   const p = S?.players?.[pid] || H?.players?.[pid];
   return p ? `${esc(p[0])}${withPos && p[1] ? `<span class="pos">${esc(p[1])}${p[2] ? ' · ' + esc(p[2]) : ''}</span>` : ''}` : esc(pid);
 };
+const playerName = pid => (S?.players?.[pid] || H?.players?.[pid] || [pid])[0];
 const sec = (title, body) => `<div class="sec-title">${title}</div><div class="card">${body}</div>`;
 const row = (main, meta, val, cls = '', after = '') => `<div class="rec-row${after ? ' wrap' : ''}"><div><div class="rec-main">${main}</div>${meta ? `<div class="rec-meta">${meta}</div>` : ''}</div><div class="rec-pts ${cls}">${val}</div>${after}</div>`;
 
@@ -744,8 +760,9 @@ function renderGames() {
 function renderPlayers() {
   const sl = Object.values(M.SE).filter(se => se.sl).sort((a, b) => b.y - a.y);
   if (!sl.length) { $('player-pills').innerHTML = ''; $('players-body').innerHTML = `<div class="card muted" style="margin-top:14px">Player stats (team MVPs, the draft, trades, waiver pickups and lineups) show up after the first automatic Sleeper update.</div>`; return; }
-  if (!sl.some(se => se.y === ui.pyear)) ui.pyear = sl[0].y;
-  $('player-pills').innerHTML = sl.map(se => `<button class="pill${se.y === ui.pyear ? ' on' : ''}" data-y="${se.y}">${se.y}</button>`).join('');
+  if (ui.pyear !== 'ALL' && !sl.some(se => se.y === ui.pyear)) ui.pyear = 'ALL';
+  $('player-pills').innerHTML = `<button class="pill${ui.pyear === 'ALL' ? ' on' : ''}" data-y="ALL">All-time</button>` + sl.map(se => `<button class="pill${se.y === ui.pyear ? ' on' : ''}" data-y="${se.y}">${se.y}</button>`).join('');
+  if (ui.pyear === 'ALL') { renderAllTimePlayers(); return; }
   const se = M.SE[ui.pyear], s = se.sl, F = rid => se.map[rid]?.fid, T = rid => lbl(F(rid), se.map[rid]?.team);
   let h = '';
 
@@ -797,6 +814,49 @@ function renderPlayers() {
   $('players-body').innerHTML = h || '<div class="card muted" style="margin-top:14px">No player stats for this season yet.</div>';
 }
 
+/* ------------------------------------------------------------------ players, all time */
+function renderAllTimePlayers() {
+  const all = Object.values(M.players), ys = span(M.pYears);
+  if (!all.length) { $('players-body').innerHTML = '<div class="card muted" style="margin-top:14px">All-time player records show up once lineup data is available.</div>'; return; }
+  const wp = a => pct(a.w, a.l, a.t);
+  const teamsOf = a => Object.entries(a.teams).sort((x, y) => y[1].s - x[1].s).map(([fid]) => esc(cur(fid))).join(', ');
+  const duos = all.flatMap(a => Object.entries(a.teams).map(([fid, b]) => ({ pid: a.pid, fid, ...b })));
+  const note = ` <small>· ${ys}, regular season, as a starter</small>`;
+  let h = `<div class="sec-title">🔎 Look Up a Player</div><div class="card"><input type="search" id="pl-q" placeholder="Josh Allen" aria-label="Search players" value="${esc(ui.pq)}"><div id="pl-results"></div></div>`;
+  h += sec('🏅 Winningest Players' + note, [...all].sort((a, b) => b.w - a.w || wp(b) - wp(a)).slice(0, 10).map((a, i) =>
+    row(`#${i + 1} ${player(a.pid)}`, `${a.s} starts • ${wp(a).toFixed(3)} win% • ${teamsOf(a)}`, rec(a.w, a.l, a.t), 'pts-hi')).join(''));
+  h += sec('📈 Best Win % <small>· 25+ starts</small>', all.filter(a => a.s >= 25).sort((a, b) => wp(b) - wp(a) || b.w - a.w).slice(0, 10).map((a, i) =>
+    row(`#${i + 1} ${player(a.pid)}`, `${rec(a.w, a.l, a.t)} in ${a.s} starts • ${teamsOf(a)}`, wp(a).toFixed(3), 'pts-hi')).join(''));
+  h += sec('🤝 Best Player-Team Duos <small>· most wins together</small>', [...duos].sort((a, b) => b.w - a.w || pct(b.w, b.l, b.t) - pct(a.w, a.l, a.t)).slice(0, 10).map((d, i) =>
+    row(`#${i + 1} ${player(d.pid)} <span class="vs">with</span> ${esc(cur(d.fid))}`, `${d.s} starts • ${n1(d.pts)} pts`, rec(d.w, d.l, d.t), 'blue')).join(''));
+  h += sec('💯 All-Time Leading Scorers' + note, [...all].sort((a, b) => b.pts - a.pts).slice(0, 10).map((a, i) =>
+    row(`#${i + 1} ${player(a.pid)}`, `${a.s} starts • ${f2(a.pts / a.s)} per start • ${rec(a.w, a.l, a.t)} • ${teamsOf(a)}`, n1(a.pts), 'pts-hi')).join(''));
+  h += sec('🧳 Most Traveled <small>· started by the most different teams</small>', [...all].sort((a, b) => Object.keys(b.teams).length - Object.keys(a.teams).length || b.s - a.s).slice(0, 5).map((a, i) =>
+    row(`#${i + 1} ${player(a.pid)}`, teamsOf(a), Object.keys(a.teams).length + ' teams', 'purple')).join(''));
+  h += sec('🏛️ Team Legends <small>· each team\'s all-time top scorer</small>', M.list.map(f => {
+    const top = duos.filter(d => d.fid === f.id).sort((a, b) => b.pts - a.pts);
+    if (!top.length) return '';
+    const [a, ...rest] = top;
+    return row(`${esc(f.name)}${mgr(f.id, true)}<div style="font-weight:600;margin-top:3px">${player(a.pid)}</div>`,
+      `${rec(a.w, a.l, a.t)} in ${a.s} starts${rest.length ? ' • next: ' + rest.slice(0, 2).map(d => `${esc(playerName(d.pid))} ${n1(d.pts)}`).join(', ') : ''}`, n1(a.pts), 'pts-hi');
+  }).join(''));
+  $('players-body').innerHTML = h;
+  renderPlayerSearch();
+}
+
+function renderPlayerSearch() {
+  const out = $('pl-results');
+  if (!out) return;
+  const q = ui.pq.trim().toLowerCase();
+  if (q.length < 2) { out.innerHTML = '<div class="rec-meta" style="margin-top:8px">Type a name to see how every team did with him in their lineup.</div>'; return; }
+  const hits = Object.values(M.players).filter(a => playerName(a.pid).toLowerCase().includes(q)).sort((a, b) => b.s - a.s).slice(0, 8);
+  out.innerHTML = hits.length ? hits.map(a => `<div style="margin-top:12px">
+      <div class="rec-main">${player(a.pid)}</div>
+      <div class="rec-meta">${rec(a.w, a.l, a.t)} in ${a.s} starts • ${n1(a.pts)} pts • ${span([...a.years].sort((x, y) => x - y))}</div>
+      ${Object.entries(a.teams).sort((x, y) => y[1].s - x[1].s).map(([fid, b]) => `<div class="mini" style="grid-template-columns:minmax(0,1fr) auto auto"><span>${esc(cur(fid))}</span><span>${rec(b.w, b.l, b.t)}</span><span>${b.s} starts</span></div>`).join('')}
+    </div>`).join('') : '<div class="rec-meta" style="margin-top:8px">No one by that name has started for any team.</div>';
+}
+
 /* ------------------------------------------------------------------ tabs + start */
 function show() {
   const h = location.hash.slice(1), t = TABS.includes(h) ? h : 'standings';
@@ -816,7 +876,8 @@ function renderAll() {
 $('pick-a').addEventListener('change', renderPicker);
 $('pick-b').addEventListener('change', renderPicker);
 $('season-pills').addEventListener('click', e => { const b = e.target.closest('.pill'); if (b) { ui.year = +b.dataset.y; renderSeasons(); } });
-$('player-pills').addEventListener('click', e => { const b = e.target.closest('.pill'); if (b) { ui.pyear = +b.dataset.y; renderPlayers(); } });
+$('player-pills').addEventListener('click', e => { const b = e.target.closest('.pill'); if (b) { ui.pyear = b.dataset.y === 'ALL' ? 'ALL' : +b.dataset.y; renderPlayers(); } });
+$('players-body').addEventListener('input', e => { if (e.target.id === 'pl-q') { ui.pq = e.target.value; renderPlayerSearch(); } });
 $('game-years').addEventListener('click', e => { const b = e.target.closest('.pill'); if (b) { ui.gy = b.dataset.y === 'ALL' ? 'ALL' : +b.dataset.y; ui.n = 60; renderGames(); } });
 $('game-q').addEventListener('input', e => { ui.q = e.target.value; ui.n = 60; renderGames(); });
 $('game-more').addEventListener('click', () => { ui.n += 60; renderGames(); });

@@ -168,7 +168,25 @@ for y in years:
         pts = started(fid, pid, 1, last_reg)
         draft_class[fid] += pts
         draft_best.append([fid, pid, pts])
+    # every starter's record: starts, wins, losses, ties, points (regular season)
+    result = {}
+    for _, w, a, _, ap, b, _, bp in (g for g in games if g[0] == y):
+        result[(w, a)] = "w" if ap > bp else "l" if ap < bp else "t"
+        result[(w, b)] = "w" if bp > ap else "l" if bp < ap else "t"
+    pst = defaultdict(lambda: [0, 0, 0, 0, 0.0])
+    pf = defaultdict(float)
+    for (_, w, fid) in keys:
+        r = result.get((w, fid))
+        if not r:
+            continue
+        for pid, pts in week_team[(y, w, fid)]["starters"]:
+            v = pst[(pid, fid)]
+            v[0] += 1; v["wlt".index(r) + 1] += 1; v[4] += pts
+            pf[fid] += pts
+    for row in old["seasons"][str(y)]:
+        assert abs(pf[row["id"]] - row["pf"]) < 0.1, (y, row["id"], pf[row["id"]], row["pf"])
     extras[str(y)] = {
+        "pstats": [[pid, fid, *v[:4], r2(v[4])] for (pid, fid), v in sorted(pst.items())],
         "lineups": lineups,
         "mvps": {f: [[p, r2(v[0]), v[1]] for p, v in sorted(ps.items(), key=lambda kv: -kv[1][0])[:5]] for f, ps in mvp.items()},
         "player_weeks": sorted(pweeks, key=lambda x: -x[3])[:25],
@@ -178,6 +196,7 @@ for y in years:
         "draft_best": sorted(draft_best, key=lambda x: -x[2])[:10],
     }
     print(f"  {y}: {len(trade_list)} trades, {len(pickups)} pickups, {sum(len(v) for v in lineups.values())} team-weeks of lineups")
+print("✓ every team's starters add up to its points for every season")
 print(f"✓ best-lineup math vs NFL.com's own 'coach points': {sum(c < 0.01 for c in coach_check)}/{len(coach_check)} match")
 
 shown = set()
@@ -187,6 +206,7 @@ for e in extras.values():
     shown.update(p for t in e["trades"] for s in t["sides"] for p, _ in s["players"])
     shown.update(p["pid"] for p in e["pickups"])
     shown.update(x[1] for x in e["draft_best"])
+    shown.update(x[0] for x in e["pstats"])
 out = {"source": "NFL.com", "years": years, "full": True, "totalGames": len(games),
        "franchises": old["franchises"], "games": games,
        "playoffs": [{k: p[k] for k in ("y", "week", "r", "label", "a", "an", "ap", "b", "bn", "bp", "win")} for p in playoffs],

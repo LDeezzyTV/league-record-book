@@ -210,7 +210,7 @@ def build_season(s, players):
     out = {"season": s["season"], "league_id": s["lid"], "name": s["L"].get("name"), "status": s["status"],
            "last_reg": s["last_reg"], "through_reg": through_reg, "through_all": through_all,
            "teams": s["teams"], "games": [], "playoffs": [], "champion": None, "runner_up": None,
-           "lineups": {}, "mvps": {}, "player_weeks": [], "trades": [], "pickups": [], "faab": {}, "draft": []}
+           "lineups": {}, "mvps": {}, "player_weeks": [], "trades": [], "pickups": [], "faab": {}, "draft": [], "pstats": []}
 
     for p in s["picks"]:   # draft metadata names anyone Sleeper's list didn't have
         md, pid = p.get("metadata") or {}, p["player_id"]
@@ -275,6 +275,20 @@ def build_season(s, players):
         out["mvps"][str(rid)] = [[pid, r2(v[0]), v[1]] for pid, v in sorted(ps.items(), key=lambda kv: -kv[1][0])[:5]]
     out["player_weeks"] = sorted(pweeks, key=lambda x: -x[3])[:25]
 
+    # every starter's record with each team: starts, wins, losses, ties, points (regular season)
+    result = {}
+    for w, a, ap, b, bp in out["games"]:
+        result[(a, w)] = "w" if ap > bp else "l" if ap < bp else "t"
+        result[(b, w)] = "w" if bp > ap else "l" if bp < ap else "t"
+    pst = defaultdict(lambda: [0, 0, 0, 0, 0.0])
+    for (rid, w), d in weeks.items():
+        r = result.get((rid, w))
+        if r:
+            for pid, pts in d["starters"]:
+                v = pst[(pid, rid)]
+                v[0] += 1; v["wlt".index(r) + 1] += 1; v[4] += pts
+    out["pstats"] = [[pid, rid, *v[:4], r2(v[4])] for (pid, rid), v in sorted(pst.items(), key=lambda kv: (kv[0][0], kv[0][1]))]
+
     def started(rid, pid, first, last):
         return r2(sum(pts for w in range(first, last + 1) for p, pts in weeks.get((rid, w), {}).get("starters", []) if p == pid))
 
@@ -336,6 +350,7 @@ def main():
         shown.update(x[2] for x in s["player_weeks"])
         shown.update(pl for t in s["trades"] for sd in t["sides"] for pl, _ in sd["players"])
         shown.update(p["pid"] for p in s["pickups"] + s["draft"])
+        shown.update(x[0] for x in s.get("pstats", []))
     new = {"league_ids": [l["league_id"] for l in leagues], "seasons": seasons,
            "players": {p: players[p][:3] for p in sorted(shown) if p in players}}
 
