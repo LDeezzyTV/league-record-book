@@ -10,8 +10,8 @@
   * { box-sizing: border-box; margin: 0; padding: 0; min-width: 0; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif; }
   body { background: var(--bg); color: var(--ink); padding-bottom: 50px; overflow-x: clip; }
   [hidden] { display: none !important; }
-  .sec-title { font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; color: var(--muted); margin: 18px 0 10px; }
-  .sec-title small { text-transform: none; letter-spacing: 0; font-weight: 600; color: #64748b; }
+  .sec-title { font-size: 15px; font-weight: 800; color: #e2e8f0; margin: 22px 0 10px; line-height: 1.35; }
+  .sec-title small { font-size: 12px; font-weight: 600; color: var(--muted); }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-bottom: 10px; }
   .muted { color: var(--muted); font-size: 13px; line-height: 1.5; }
   .mgr { display: block; font-size: 11px; font-weight: 600; color: var(--muted); margin-top: 2px; }
@@ -23,7 +23,7 @@
 
 <style>
   header { background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%); padding: 22px 16px 16px; border-bottom: 1px solid var(--line); text-align: center; }
-  header h1 { font-size: 20px; font-weight: 800; color: #fff; letter-spacing: 0.5px; }
+  header h1 { font-size: 22px; font-weight: 800; color: #fff; letter-spacing: -0.2px; }
   header p { font-size: 12px; color: var(--muted); margin-top: 4px; }
   .status { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; font-size: 12px; font-weight: 600; color: #cbd5e1; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); padding: 5px 10px; border-radius: 20px; }
   .status:empty { display: none; }
@@ -37,7 +37,7 @@
   .container { max-width: 640px; margin: 0 auto; padding: 14px; }
 </style>
 <header>
-  <h1 id="title">🏆 THE LEAGUE RECORD BOOK</h1>
+  <h1 id="title">🏆 The League Record Book</h1>
   <p id="sub">Loading the record book…</p>
   <div class="status" id="status"></div>
 </header>
@@ -63,7 +63,7 @@
   .tc-rec { font-size: 15px; font-weight: 800; color: var(--blue); text-align: right; white-space: nowrap; }
   .tc-sub { font-size: 11px; color: var(--muted); text-align: right; }
   .stats-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.08); text-align: center; }
-  .stat-box span { display: block; font-size: 10px; color: var(--muted); text-transform: uppercase; }
+  .stat-box span { display: block; font-size: 11px; color: var(--muted); }
   .stat-box strong { font-size: 13px; color: var(--ink); }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
   .chip { font-size: 11px; font-weight: 700; color: #cbd5e1; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); padding: 3px 8px; border-radius: 6px; }
@@ -90,7 +90,8 @@
   .rec-row:first-child { padding-top: 0; }
   .rec-main { font-size: 14px; font-weight: 700; color: var(--ink); }
   .rec-meta { font-size: 11px; color: var(--muted); margin-top: 3px; line-height: 1.45; }
-  .rec-pts { font-size: 16px; font-weight: 800; white-space: nowrap; text-align: right; }
+  .rec-pts { flex: none; font-size: 16px; font-weight: 800; white-space: nowrap; text-align: right; }
+  .rec-pts.txt { flex: 0 1 auto; max-width: 42%; white-space: normal; font-size: 14px; line-height: 1.25; }
   .vs { color: var(--muted); font-weight: 400; }
   .pts-hi { color: #10b981; } .pts-lo { color: #ef4444; } .pts-am { color: var(--gold); } .purple { color: #c084fc; } .blue { color: var(--blue); }
   .up { color: #7dd3fc; } .down { color: #fca5a5; }
@@ -156,7 +157,7 @@
     <div class="h2h-out" id="pick-out"></div>
   </div>
   <div id="pick-games"></div>
-  <div class="sec-title">⚔️ All-Time Head-to-Head Rivalries (Ranked by Win%)</div>
+  <div class="sec-title">⚔️ All-Time Rivalries <small>· ranked by win %</small></div>
   <div class="card" id="rivalry-list"></div>
 </section>
 
@@ -218,6 +219,7 @@
   .trade b { display: block; font-size: 13px; margin-bottom: 2px; }
   .rec-row.wrap { flex-wrap: wrap; }
   .rec-row.wrap > div:first-child { flex: 1; }
+  .rec-row > div:first-child { flex: 1 1 auto; }
   .recap { margin-top: 2px; flex-basis: 100%; }
   .recap strong { display: block; font-size: 13px; color: var(--ink); margin-top: 4px; }
   .recap p { font-size: 13px; color: #cbd5e1; margin-top: 6px; line-height: 1.5; }
@@ -232,9 +234,9 @@
   .px-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
   @media (max-width: 560px) { .px-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
   .px-stat { background: rgba(0,0,0,0.25); border-radius: 8px; padding: 8px; text-align: center; }
-  .px-stat span { display: block; font-size: 10px; color: var(--muted); text-transform: uppercase; }
+  .px-stat span { display: block; font-size: 11px; color: var(--muted); }
   .px-stat strong { font-size: 15px; }
-  .px-title { font-size: 12px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; margin: 16px 0 8px; }
+  .px-title { font-size: 13px; font-weight: 800; color: #cbd5e1; margin: 18px 0 8px; }
   .wl { display: grid; grid-template-columns: minmax(0, 9em) minmax(0, 1fr) 3.4em; gap: 8px; align-items: center; padding: 4px 0; font-size: 12px; }
   .wl-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #cbd5e1; }
   .wl-track { display: flex; gap: 2px; height: 14px; }
@@ -248,6 +250,7 @@
   .tx-row { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 3.4em; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,0.06); font-size: 13px; }
   .tx-row:last-of-type { border-bottom: none; }
   .tx-name { font-weight: 700; }
+  .rkn { color: var(--muted); font-weight: 700; }
   .tx-name .rec-meta { font-weight: 400; margin-top: 2px; }
   .cols { display: flex; align-items: flex-end; gap: 10px; min-height: 160px; padding-top: 6px; border-bottom: 1px solid #334155; }
   .col { flex: 1; max-width: 64px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
@@ -266,7 +269,8 @@
   .ff-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-top: 14px; }
   .ff-name { font-size: 24px; font-weight: 800; line-height: 1.15; }
   .ff-names { font-size: 12px; color: var(--muted); margin-top: 6px; line-height: 1.5; }
-  .ff-titles { font-size: 26px; white-space: nowrap; }
+  .ff-titles { font-size: 26px; white-space: nowrap; flex: none; }
+  .ff-x { font-size: 17px; font-weight: 800; color: var(--gold); margin-left: 2px; vertical-align: middle; }
   .ff-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 12px; }
   @media (max-width: 560px) { .ff-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .ff-stats .px-stat strong { font-size: 18px; }
@@ -276,6 +280,8 @@
   .ff-table td:nth-child(2), .ff-table th:nth-child(2) { text-align: left; }
   .ff-table .champ { color: var(--gold); font-weight: 700; }
   .ff-table .miss { color: #64748b; }
+  .scroll { overflow-x: auto; }
+  @media (max-width: 560px) { table.data { font-size: 11.5px; } table.data th, table.data td { padding: 5px 4px; } .ff-table td:last-child { white-space: normal; min-width: 5.5em; } }
 </style>
 <section id="p-teams" hidden>
   <div class="sec-title">🏟️ Franchise Pages</div>
@@ -556,7 +562,7 @@ function build() {
 
 /* ------------------------------------------------------------------ display helpers */
 const cur = id => M.fr[id]?.name || id;
-const lbl = (id, nm) => !nm || nm.toLowerCase() === cur(id).toLowerCase() ? esc(cur(id)) : `${esc(nm)} [${esc(cur(id))}]`;
+const lbl = (id, nm) => !nm || nm.toLowerCase() === cur(id).toLowerCase() || unk(id) ? esc(nm || cur(id)) : `${esc(nm)} [${esc(cur(id))}]`;
 const mgr = (id, inline) => {
   const m = MGR[id], txt = m?.name ? esc(m.name) + (m.former ? ' · former member' : '') : unk(id) ? 'owner unknown' : '';
   return !txt ? '' : inline ? `<span class="mgr-i"> · ${txt}</span>` : `<span class="mgr">${txt}</span>`;
@@ -577,14 +583,14 @@ const row = (main, meta, val, cls = '', after = '') => `<div class="rec-row${aft
 /* ------------------------------------------------------------------ header */
 function renderHeader() {
   const ys = M.years;
-  $('title').textContent = `🏆 ${(CFG.leagueName || 'The League').toUpperCase()} RECORD BOOK`;
+  $('title').textContent = `🏆 ${CFG.leagueName || 'The League'} Record Book`;
   $('sub').textContent = `Official ${ys[0]}–${ys[ys.length - 1]} Regular Season Archive • ${M.totalReg} Matchups`;
   const live = [...(S?.seasons || [])].reverse().find(s => s.through_reg || s.playoffs.length);
   let txt = '';
   if (S && live) {
     const when = S.updated ? new Date(S.updated).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
-    const where = live.champion != null ? 'season final' : live.through_reg >= live.last_reg ? (live.playoffs.length ? 'playoffs underway' : 'regular season final') : `through Week ${live.through_reg}`;
-    txt = `<span class="dot live"></span><span>Sleeper ${live.season} · ${esc(where)}${when ? ' · updated ' + esc(when) : ''}</span>`;
+    const where = live.champion != null ? 'season final' : live.through_reg >= live.last_reg ? (live.playoffs.length || live.bracket?.length ? 'playoffs underway' : 'regular season final') : `through Week ${live.through_reg}`;
+    txt = `<span class="dot live"></span><span>${live.season} ${esc(where)}${when ? ' · updated ' + esc(when) : ''}</span>`;
   } else if (S) {
     txt = '<span class="dot"></span><span>Sleeper connected · no games played yet</span>';
   } else {
@@ -656,7 +662,7 @@ function renderSeasons() {
   $('season-pills').innerHTML = ys.map(v => `<button class="pill${v === y ? ' on' : ''}" data-y="${v}">${v}</button>`).join('');
   $('season-title').textContent = `📅 ${y} Regular Season` + (se.final ? '' : ` · in progress, through Week ${se.through}`);
   $('season-table').innerHTML = se.rows.map(r => {
-    const meta = [`PF: ${f2(r.pf)}`, `PA: ${f2(r.pa)}`];
+    const meta = [`PF ${n2(r.pf)}`, `PA ${n2(r.pa)}`];
     if (r.ap) meta.push(`All-play ${rec(r.ap.w, r.ap.l, r.ap.t)}`, `Luck <span class="${r.luck >= 0 ? 'up' : 'down'}">${sgn(r.luck)}</span>`);
     if (r.eff != null) meta.push(`Lineups ${Math.round(r.eff * 100)}%`);
     return row(`#${r.rank} ${H.teams?.[y] ? lbl(r.id, r.name) : esc(r.name)}${champ === r.id ? ' <span class="gold">🏆</span>' : ''}${mgr(r.id, true)}`, meta.join(' • '), rec(r.w, r.l, r.t), 'blue');
@@ -665,12 +671,14 @@ function renderSeasons() {
 
   // playoffs
   const bracket = se.playoffs.filter(p => p.label !== 'Consolation');
-  if (bracket.length) {
+  const tree = se.games ? bracketOf(se) : null;
+  if (bracket.length || tree) {
     const order = [...new Set(bracket.map(p => p.r))].sort((a, b) => b - a);
-    $('season-playoffs').innerHTML = sec(`🏟️ ${y} Playoffs`, order.flatMap(r => bracket.filter(p => p.r === r)).map(p => {
+    $('season-playoffs').innerHTML = sec(`🏟️ ${y} Playoffs`, (bracket.length ? order.flatMap(r => bracket.filter(p => p.r === r)).map(p => {
       const aw = p.win === p.a;
       return row(`${lbl(aw ? p.a : p.b, aw ? p.an : p.bn)} <span class="vs">def.</span> ${lbl(aw ? p.b : p.a, aw ? p.bn : p.an)}`, `<span class="badge b-po">${esc(p.label)}</span>`, `${f2(aw ? p.ap : p.bp)} - ${f2(aw ? p.bp : p.ap)}`, p.label === 'Championship' ? 'gold' : 'blue');
-    }).join(''));
+    }).join('') : '<div class="muted">Scores show up here as each round finishes.</div>')
+      + (tree ? `<a class="ff-link" href="#games" data-bracket="${y}">See the ${y} bracket</a>` : ''));
   } else $('season-playoffs').innerHTML = '';
 
   // charts + weekly awards need game-by-game data
@@ -827,8 +835,8 @@ function renderPicker() {
     <div style="margin-top:8px">${badge(lead)}</div>`;
   const gs = [...r.games].sort((x, y) => y.y - x.y || y.w - x.w);
   if (gs.length) $('pick-games').innerHTML = sec(`Every meeting${partial()}`, gs.map(g => {
-    const aPts = g.a === a ? g.ap : g.bp, bPts = g.a === a ? g.bp : g.ap;
-    return row(`${g.y} Week ${g.w}`, `${lbl(a, g.a === a ? g.an : g.bn)} ${f2(aPts)} – ${f2(bPts)} ${lbl(b, g.a === a ? g.bn : g.an)}`, `${aPts > bPts ? esc(cur(a)) : aPts < bPts ? esc(cur(b)) : 'Tie'}`, aPts > bPts ? 'blue' : 'purple');
+    const aw = g.ap >= g.bp, [wid, wn, wp, lid, ln, lp] = aw ? [g.a, g.an, g.ap, g.b, g.bn, g.bp] : [g.b, g.bn, g.bp, g.a, g.an, g.ap];
+    return row(`${lbl(wid, wn)} <span class="vs">${wp === lp ? 'tied' : 'def.'}</span> ${lbl(lid, ln)}`, `${g.y} Week ${g.w}`, `${f2(wp)} - ${f2(lp)}`, wid === a ? 'blue' : 'purple');
   }).join(''));
 }
 
@@ -1084,7 +1092,7 @@ function renderAllTimePlayers() {
   const all = Object.values(M.players), ys = span(M.pYears);
   if (!all.length) { $('players-body').innerHTML = '<div class="card muted" style="margin-top:14px">All-time player records show up once lineup data is available.</div>'; return; }
   const wp = a => pct(a.w, a.l, a.t);
-  const teamsOf = a => Object.entries(a.teams).sort((x, y) => y[1].s - x[1].s).map(([fid]) => esc(cur(fid))).join(', ');
+  const teamsOf = a => { const t = Object.entries(a.teams).sort((x, y) => y[1].s - x[1].s).map(([fid]) => esc(cur(fid))); return t.slice(0, 3).join(', ') + (t.length > 3 ? ` +${t.length - 3} more` : ''); };
   const duos = all.flatMap(a => Object.entries(a.teams).map(([fid, b]) => ({ pid: a.pid, key: a.key, fid, ...b })));
   const note = ` <small>· ${ys}, regular season, as a starter</small>`;
   const pk = plink;
@@ -1146,7 +1154,7 @@ function renderTeamExplorer() {
     <div class="rec-meta" style="margin:8px 0 4px">${ui.tsort === 'best' || ui.tsort === 'worst' ? `Players with ${TX_MIN}+ starts for ${esc(f.name)}. ` : ''}Record = this team's record in games he started. Tap a name for his full history.</div>
     <div class="legend"><span><i style="border-color:var(--s1);border-top-width:8px"></i>Wins</span><span><i style="border-color:var(--neg);border-top-width:8px"></i>Losses</span></div>
     ${shown.length ? shown.map((r, i) => `<div class="tx-row" title="${esc(playerName(r.pid))}: ${rec(r.w, r.l, r.t)} in ${r.s} starts for ${esc(f.name)}">
-      <div class="tx-name">#${i + 1} ${plink(r.key, player(r.pid))}<div class="rec-meta">${r.s} starts • ${pct(r.w, r.l, r.t).toFixed(3)} • ${n1(r.pts)} pts</div></div>
+      <div class="tx-name">${plink(r.key, `<span class="rkn">#${i + 1}</span> ${player(r.pid)}`)}<div class="rec-meta">${r.s} starts • ${pct(r.w, r.l, r.t).toFixed(3)} • ${n1(r.pts)} pts</div></div>
       ${wlBar(r, maxG)}<span class="wl-val">${rec(r.w, r.l, r.t)}</span></div>`).join('') : '<div class="rec-meta">No players with enough starts yet.</div>'}
     ${list.length > 12 ? `<button type="button" class="pill" id="tx-more" style="width:100%;margin-top:10px">${ui.tall ? 'Show top 12' : `Show all ${list.length} players`}</button>` : ''}`;
 }
@@ -1183,7 +1191,7 @@ function renderPxBody(a) {
       <span class="wl-val">${rec(b.w, b.l, b.t)}</span></div>`).join('')}
     <div class="px-title">Points by season</div>
     <div class="cols">${ys.map(y => { const c = a.byYear[y]; return `<div class="col" title="${y}: ${n1(c.pts)} pts, ${rec(c.w, c.l, c.t)} in ${c.s} starts for ${c.teams.map(cur).join(', ')}">
-      <span class="col-val">${Math.round(c.pts)}</span><div class="col-bar" style="height:${Math.max(4, c.pts / maxP * 120).toFixed(0)}px"></div><span class="col-yr">${y}</span></div>`; }).join('')}</div>
+      <span class="col-val">${Math.round(c.pts)}</span><div class="col-bar" style="height:${Math.max(4, c.pts / maxP * 120).toFixed(0)}px"></div><span class="col-yr">${ys.length > 7 ? yy(y) : y}</span></div>`; }).join('')}</div>
     <details><summary>Season by season</summary><table class="data"><thead><tr><th>Season</th><th>Team</th><th>Record</th><th>Starts</th><th>Pts</th></tr></thead><tbody>
       ${ys.map(y => { const c = a.byYear[y]; return `<tr><td>${y}</td><td style="text-align:left">${c.teams.map(f => esc(cur(f))).join(', ')}</td><td>${rec(c.w, c.l, c.t)}</td><td>${c.s}</td><td>${n1(c.pts)}</td></tr>`; }).join('')}
     </tbody></table></details>`;
@@ -1244,7 +1252,7 @@ function renderTeams() {
       <div class="ff-head">
         <div><div class="ff-name">${esc(f.name)}</div>${MGR[id]?.name ? `<div class="mgr" style="font-size:13px">${esc(MGR[id].name)}</div>` : ''}
           <div class="ff-names">${names.map(n => `${esc(n.nm)} <span style="color:#64748b">(${n.from === n.to ? n.from : `${n.from}–${yy(n.to)}`})</span>`).join(' → ')}</div></div>
-        ${f.titles.length ? `<div class="ff-titles" title="Champions: ${f.titles.sort().join(', ')}">${'🏆'.repeat(f.titles.length)}</div>` : ''}
+        ${f.titles.length ? `<div class="ff-titles" title="Champions: ${f.titles.sort().join(', ')}">${f.titles.length > 2 ? `🏆<span class="ff-x">×${f.titles.length}</span>` : '🏆'.repeat(f.titles.length)}</div>` : ''}
       </div>
       <div class="ff-stats">
         ${stat('Avg finish', avg.toFixed(1), `regular season, ${done.length} season${done.length === 1 ? '' : 's'}`)}
@@ -1279,7 +1287,7 @@ function renderTeams() {
         <div class="tx-name">${esc(r.o.name)}<div class="rec-meta">${r.diff >= 0 ? '+' : ''}${n1(r.diff)} pts</div></div>${wlBar(r, maxH)}<span class="wl-val">${rec(r.w, r.l, r.t)}</span></div>`).join('')}</div>
     <div class="sec-title">⭐ Most-Started Players</div>
     <div class="card">
-      ${top.map((r, i) => `<div class="tx-row"><div class="tx-name">#${i + 1} ${plink(r.key, player(r.pid))}<div class="rec-meta">${r.s} starts • ${n1(r.pts)} pts</div></div>${wlBar(r, maxS)}<span class="wl-val">${rec(r.w, r.l, r.t)}</span></div>`).join('')}
+      ${top.map((r, i) => `<div class="tx-row"><div class="tx-name">${plink(r.key, `<span class="rkn">#${i + 1}</span> ${player(r.pid)}`)}<div class="rec-meta">${r.s} starts • ${n1(r.pts)} pts</div></div>${wlBar(r, maxS)}<span class="wl-val">${rec(r.w, r.l, r.t)}</span></div>`).join('')}
       <button type="button" class="pill" id="ff-all-players" style="width:100%;margin-top:10px">See every player ${esc(f.name)} has started</button>
     </div>`;
   drawRankChart();
@@ -1348,6 +1356,12 @@ $('players-body').addEventListener('click', e => {
   if (link) { ui.pk = link.dataset.pk; ui.pq = ''; ui.ppos = 'ALL'; $('pl-q').value = ''; renderExplorer(); $('px').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
 });
 $('game-years').addEventListener('click', e => { const b = e.target.closest('.pill'); if (b) { ui.gy = b.dataset.y === 'ALL' ? 'ALL' : +b.dataset.y; ui.gw = null; ui.n = 60; renderGames(); } });
+document.addEventListener('click', e => {
+  const a = e.target.closest('[data-bracket]');
+  if (!a) return;
+  ui.gy = +a.dataset.bracket; ui.gw = 'PO'; ui.q = ''; $('game-q').value = ''; ui.n = 60;
+  renderGames();
+});
 $('game-weeks').addEventListener('click', e => {
   const b = e.target.closest('.pill');
   if (!b) return;
