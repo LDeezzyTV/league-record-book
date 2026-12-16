@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The League Record Book</title>
+<meta name="claude:search" content="A fantasy football league record book: all-time standings, season standings with luck and all-play records, head-to-head rivalries, record lists, every game searchable, and player stats like MVPs, trades, waiver pickups and draft recaps. Tabs switch views; charts show weekly scores and luck. Dark navy design with gold, silver and bronze rank badges.">
+<style>
+  :root { color-scheme: dark; --bg: #090d16; --card: #111827; --line: #283548; --ink: #f8fafc; --muted: #94a3b8; --blue: #38bdf8; --s1: #338ced; --neg: #eb6263; --gold: #fbbf24; }
+  * { box-sizing: border-box; margin: 0; padding: 0; min-width: 0; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif; }
+  body { background: var(--bg); color: var(--ink); padding-bottom: 50px; overflow-x: clip; }
+  [hidden] { display: none !important; }
+  .sec-title { font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; color: var(--muted); margin: 18px 0 10px; }
+  .sec-title small { text-transform: none; letter-spacing: 0; font-weight: 600; color: #64748b; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-bottom: 10px; }
+  .muted { color: var(--muted); font-size: 13px; line-height: 1.5; }
+  .mgr { display: block; font-size: 11px; font-weight: 600; color: var(--muted); margin-top: 2px; }
+  .mgr-i { font-size: 11px; font-weight: 600; color: var(--muted); }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+
+<style>
+  header { background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%); padding: 22px 16px 16px; border-bottom: 1px solid var(--line); text-align: center; }
+  header h1 { font-size: 20px; font-weight: 800; color: #fff; letter-spacing: 0.5px; }
+  header p { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .status { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; font-size: 12px; font-weight: 600; color: #cbd5e1; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); padding: 5px 10px; border-radius: 20px; }
+  .status:empty { display: none; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #64748b; flex: none; }
+  .dot.live { background: #10b981; box-shadow: 0 0 0 3px rgba(16,185,129,0.25); }
+  .tab-bar { display: flex; gap: 5px; padding: 10px 6px; justify-content: center; flex-wrap: wrap; background: #0d1322; border-bottom: 1px solid #1e293b; position: sticky; top: 0; z-index: 20; }
+  .tab-bar a { background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.12); color: #cbd5e1; padding: 9px 12px; border-radius: 20px; font-size: 13px; font-weight: 700; text-decoration: none; white-space: nowrap; text-align: center; }
+  .tab-bar a.on { background: var(--blue); color: var(--bg); border-color: var(--blue); }
+  @media (max-width: 560px) { .tab-bar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  a:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  .container { max-width: 640px; margin: 0 auto; padding: 14px; }
+</style>
+<header>
+  <h1 id="title">🏆 THE LEAGUE RECORD BOOK</h1>
+  <p id="sub">Loading the record book…</p>
+  <div class="status" id="status"></div>
+</header>
+<nav class="tab-bar">
+  <a href="#standings">Standings</a>
+  <a href="#seasons">Seasons</a>
+  <a href="#rivalries">Rivalries</a>
+  <a href="#records">Records</a>
+  <a href="#games">Games</a>
+  <a href="#players">Players</a>
+</nav>
+
+<div class="container">
+
+<style>
+  .tc-top { display: flex; align-items: center; justify-content: space-between; }
+  .rk { width: 28px; height: 28px; border-radius: 8px; background: #1e293b; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 13px; margin-right: 10px; flex-shrink: 0; }
+  .rk-1 { background: rgba(251,191,36,0.2); color: #fbbf24; border: 1px solid rgba(251,191,36,0.4); }
+  .rk-2 { background: rgba(203,213,225,0.2); color: #e2e8f0; border: 1px solid rgba(203,213,225,0.4); }
+  .rk-3 { background: rgba(249,115,22,0.2); color: #fb923c; border: 1px solid rgba(249,115,22,0.4); }
+  .tc-name { font-size: 16px; font-weight: 700; flex: 1; color: #fff; padding-right: 8px; }
+  .tc-rec { font-size: 15px; font-weight: 800; color: var(--blue); text-align: right; white-space: nowrap; }
+  .tc-sub { font-size: 11px; color: var(--muted); text-align: right; }
+  .stats-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.08); text-align: center; }
+  .stat-box span { display: block; font-size: 10px; color: var(--muted); text-transform: uppercase; }
+  .stat-box strong { font-size: 13px; color: var(--ink); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .chip { font-size: 11px; font-weight: 700; color: #cbd5e1; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); padding: 3px 8px; border-radius: 6px; }
+  .past-names { margin-top: 8px; font-size: 11px; color: var(--muted); background: rgba(0,0,0,0.3); padding: 6px 10px; border-radius: 8px; }
+  details { margin-top: 8px; }
+  summary { font-size: 12px; font-weight: 700; color: var(--blue); cursor: pointer; padding: 4px 0; list-style-position: inside; }
+  .mini { display: grid; grid-template-columns: 3.2em minmax(0, 1fr) auto 3.4em; gap: 8px; font-size: 12px; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.06); color: #cbd5e1; }
+  .mini:last-child { border-bottom: none; }
+  .mini b { color: var(--ink); }
+  .mini span:nth-child(3), .mini span:nth-child(4) { text-align: right; white-space: nowrap; }
+  .notice { font-size: 12px; line-height: 1.5; color: #fde68a; background: rgba(251,191,36,0.08); border: 1px solid rgba(251,191,36,0.35); border-radius: 12px; padding: 10px 12px; margin-top: 14px; }
+  .gold { color: var(--gold); }
+</style>
+<section id="p-standings">
+  <div id="notice"></div>
+  <div id="champs"></div>
+  <div class="sec-title" id="lb-title">All-Time Career Leaderboard</div>
+  <div id="leaderboard"></div>
+</section>
+
+<style>
+  .rec-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.07); gap: 10px; }
+  .rec-row:last-child { border-bottom: none; padding-bottom: 0; }
+  .rec-row:first-child { padding-top: 0; }
+  .rec-main { font-size: 14px; font-weight: 700; color: var(--ink); }
+  .rec-meta { font-size: 11px; color: var(--muted); margin-top: 3px; line-height: 1.45; }
+  .rec-pts { font-size: 16px; font-weight: 800; white-space: nowrap; text-align: right; }
+  .vs { color: var(--muted); font-weight: 400; }
+  .pts-hi { color: #10b981; } .pts-lo { color: #ef4444; } .pts-am { color: var(--gold); } .purple { color: #c084fc; } .blue { color: var(--blue); }
+  .up { color: #7dd3fc; } .down { color: #fca5a5; }
+  .badge { display: inline-block; padding: 2px 6px; border-radius: 5px; font-size: 10px; font-weight: 700; }
+  .b-own { background: rgba(168,85,247,0.2); color: #d8b4fe; border: 1px solid rgba(168,85,247,0.4); }
+  .b-even { background: rgba(56,189,248,0.15); color: var(--blue); }
+  .b-po { background: rgba(251,191,36,0.15); color: var(--gold); }
+  .pills { display: flex; gap: 6px; margin-top: 16px; overflow-x: auto; padding-bottom: 2px; }
+  .pill { flex: none; background: #1e293b; border: 1px solid var(--line); color: var(--ink); padding: 9px 15px; border-radius: 10px; font-size: 13px; font-weight: 700; cursor: pointer; min-height: 40px; }
+  .pill.on { background: var(--blue); color: var(--bg); border-color: var(--blue); }
+  select, input[type=search] { width: 100%; background: var(--bg); color: #fff; border: 1px solid var(--line); padding: 10px; border-radius: 10px; font-size: 16px; font-weight: 600; min-height: 44px; }
+  .row-ctl { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; }
+  .row-ctl label { font-size: 12px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+</style>
+<section id="p-seasons" hidden>
+  <div class="pills" id="season-pills"></div>
+  <div class="sec-title" id="season-title"></div>
+  <div class="card" id="season-table"></div>
+  <div id="season-playoffs"></div>
+  <div id="season-charts"></div>
+  <div id="season-awards"></div>
+</section>
+
+<style>
+  .chart { position: relative; }
+  .chart svg { display: block; width: 100%; height: 230px; touch-action: pan-y; }
+  .legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: #cbd5e1; margin-bottom: 8px; }
+  .legend i { display: inline-block; width: 16px; height: 0; border-top: 2px solid; vertical-align: middle; margin-right: 5px; }
+  .tip { position: absolute; pointer-events: none; background: #0b1220; border: 1px solid #334155; border-radius: 8px; padding: 7px 9px; font-size: 12px; color: var(--ink); line-height: 1.45; white-space: nowrap; box-shadow: 0 6px 18px rgba(0,0,0,0.4); z-index: 5; }
+  .tip b { display: block; font-size: 11px; color: var(--muted); font-weight: 700; }
+  .lk { display: grid; grid-template-columns: minmax(0, 9em) minmax(0, 1fr) 3.6em; gap: 8px; align-items: center; padding: 5px 0; font-size: 12px; }
+  .lk-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #cbd5e1; }
+  .lk-track { display: grid; grid-template-columns: 1fr 1fr; height: 14px; }
+  .lk-track > div { display: flex; align-items: center; }
+  .lk-track > div:first-child { justify-content: flex-end; border-right: 1px solid #475569; }
+  .lk-bar { height: 12px; }
+  .lk-bar.neg { background: var(--neg); border-radius: 4px 0 0 4px; }
+  .lk-bar.pos { background: var(--s1); border-radius: 0 4px 4px 0; }
+  .lk-val { text-align: right; font-weight: 700; color: var(--ink); white-space: nowrap; }
+  .axis-note { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: 6px; }
+  table.data { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 8px; }
+  table.data th, table.data td { padding: 5px 6px; border-bottom: 1px solid rgba(255,255,255,0.06); text-align: right; }
+  table.data th:first-child, table.data td:first-child { text-align: left; }
+  table.data th { color: var(--muted); font-weight: 700; }
+</style>
+
+<style>
+  .picker { background: linear-gradient(145deg, #111827, #1e1b4b); border: 1px solid #3730a3; border-radius: 14px; padding: 14px; }
+  .picker-row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px; align-items: center; }
+  .picker-row span { font-size: 12px; font-weight: 900; color: var(--muted); text-align: center; }
+  @media (max-width: 520px) { .picker-row { grid-template-columns: minmax(0, 1fr); } }
+  .h2h-out { margin-top: 12px; text-align: center; background: rgba(0,0,0,0.35); padding: 14px; border-radius: 12px; }
+  .h2h-big { font-size: 30px; font-weight: 900; color: var(--blue); margin: 4px 0; }
+</style>
+<section id="p-rivalries" hidden>
+  <div class="sec-title">⚔️ Head-to-Head Picker</div>
+  <div class="picker">
+    <div class="picker-row">
+      <select id="pick-a" aria-label="First team"></select>
+      <span>VS</span>
+      <select id="pick-b" aria-label="Second team"></select>
+    </div>
+    <div class="h2h-out" id="pick-out"></div>
+  </div>
+  <div id="pick-games"></div>
+  <div class="sec-title">⚔️ All-Time Head-to-Head Rivalries (Ranked by Win%)</div>
+  <div class="card" id="rivalry-list"></div>
+</section>
+
+<section id="p-records" hidden>
+  <div id="records"></div>
+</section>
+
+<section id="p-games" hidden>
+  <div class="sec-title">🔎 Every Game</div>
+  <div class="card">
+    <input type="search" id="game-q" placeholder="Search a team, week or score" aria-label="Search games">
+    <div class="pills" id="game-years" style="margin-top:10px"></div>
+  </div>
+  <div class="sec-title" id="game-count"></div>
+  <div class="card" id="game-list"></div>
+  <button class="pill" id="game-more" style="width:100%" hidden>Show more</button>
+</section>
+
+<style>
+  .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  @media (max-width: 560px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
+  .grid2 .card { margin-bottom: 0; }
+  .pl { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; padding: 5px 0; border-bottom: 1px solid rgba(255,255,255,0.06); }
+  .pl:last-child { border-bottom: none; }
+  .pl span:last-child { font-weight: 700; white-space: nowrap; }
+  .pos { font-size: 10px; font-weight: 800; color: var(--muted); margin-left: 4px; }
+  .trade { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin-top: 8px; }
+  .trade > div { background: rgba(0,0,0,0.25); border-radius: 10px; padding: 10px; font-size: 12px; line-height: 1.6; }
+  .trade .won { outline: 1px solid rgba(16,185,129,0.6); }
+  .trade b { display: block; font-size: 13px; margin-bottom: 2px; }
+  .rec-row.wrap { flex-wrap: wrap; }
+  .rec-row.wrap > div:first-child { flex: 1; }
+  .recap { margin-top: 2px; flex-basis: 100%; }
+  .recap strong { display: block; font-size: 13px; color: var(--ink); margin-top: 4px; }
+  .recap p { font-size: 13px; color: #cbd5e1; margin-top: 6px; line-height: 1.5; }
+  .eff { display: grid; grid-template-columns: minmax(0, 1fr) 3.4em; gap: 8px; align-items: center; font-size: 12px; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.06); }
+  .eff:last-child { border-bottom: none; }
+  .eff-bar { height: 8px; background: #1e293b; border-radius: 4px; margin-top: 4px; overflow: hidden; }
+  .eff-bar i { display: block; height: 100%; background: var(--s1); border-radius: 0 4px 4px 0; }
+  footer { max-width: 640px; margin: 24px auto 0; padding: 0 14px; font-size: 11px; color: #64748b; text-align: center; line-height: 1.6; }
+</style>
+<section id="p-players" hidden>
+  <div class="pills" id="player-pills"></div>
+  <div id="players-body"></div>
+</section>
+
+</div>
+<footer id="footer"></footer>
+
+<script>
+{
+/* ------------------------------------------------------------------ helpers */
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const n2 = x => Number(x).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const n1 = x => Number(x).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const f2 = x => Number(x).toFixed(2);
+const r2 = x => Math.round(x * 100) / 100;
+const rec = (w, l, t) => `${w}-${l}${t ? '-' + t : ''}`;
+const pct = (w, l, t) => (w + l + t) ? (w + t / 2) / (w + l + t) : 0;
+const yy = y => `'${String(y).slice(2)}`;
+const sgn = (x, d = 1) => (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x).toFixed(d);
+const span = ys => !ys.length ? '' : ys.length === 1 ? String(ys[0]) : ys.every((y, i) => !i || y === ys[i - 1] + 1) ? `${ys[0]}–${ys[ys.length - 1]}` : ys.join(', ');
+const TABS = ['standings', 'seasons', 'rivalries', 'records', 'games', 'players'];
+
+let CFG = {}, H = null, S = null, M = null, MGR = {}, RECAPS = null;
+const ui = { year: null, pyear: null, team: {}, week: {}, gy: 'ALL', q: '', n: 60 };
+
+async function getJSON(url, fallback) {
+  try {
+    const r = await fetch(url, { cache: 'no-cache' });
+    if (!r.ok) throw new Error(`${url}: ${r.status}`);
+    return await r.json();
+  } catch (e) {
+    if (fallback !== undefined) return fallback;
+    throw e;
+  }
+}
+
+/* ------------------------------------------------------------------ who is who on Sleeper */
+function linkSleeper() {
+  const link = new Map();
+  for (const m of CFG.managers || []) for (const k of String(m.sleeper || '').split(',')) if (k.trim()) link.set(k.trim().toLowerCase(), m.id);
+  const byName = new Map(), dup = new Set();
+  for (const f of H.franchises) for (const nm of new Set(Object.values(f.names).map(s => s.toLowerCase()))) {
+    if (byName.has(nm) && byName.get(nm) !== f.id) dup.add(nm);
+    byName.set(nm, f.id);
+  }
+  for (const d of dup) byName.delete(d);
+  const unlinked = new Map(), out = [];
+  for (const s of S?.seasons || []) {
+    const teams = s.teams.map(t => ({ ...t, fid: link.get(String(t.user || '').toLowerCase()) || link.get(String(t.uid || '')) }));
+    const claimed = new Set(teams.map(t => t.fid).filter(Boolean));
+    const map = {};
+    for (const t of teams) {
+      if (!t.fid) { const g = byName.get(String(t.team).toLowerCase()); if (g && !claimed.has(g)) { t.fid = g; claimed.add(g); } }
+      if (!t.fid) { t.fid = t.uid ? 'sl-' + t.uid : `sl-r${t.rid}-${s.season}`; unlinked.set(t.fid, { team: t.team, user: t.user || 'no owner' }); }
+      map[t.rid] = t;
+    }
+    out.push({ s, map });
+  }
+  return { seasons: out, unlinked: [...unlinked.values()] };
+}
+
+/* ------------------------------------------------------------------ build the whole model */
+function rowsFrom(games) {
+  const by = {};
+  for (const g of games) for (const [me, mn, mp, op] of [[g.a, g.an, g.ap, g.bp], [g.b, g.bn, g.bp, g.ap]]) {
+    const r = by[me] ||= { id: me, name: mn, w: 0, l: 0, t: 0, pf: 0, pa: 0 };
+    r.name = mn; r[mp > op ? 'w' : mp < op ? 'l' : 't']++; r.pf += mp; r.pa += op;
+  }
+  return Object.values(by).map(r => ({ ...r, pf: r2(r.pf), pa: r2(r.pa) })).sort((a, b) => b.w - a.w || b.pf - a.pf);
+}
+
+function build() {
+  const fr = {};
+  const F = id => fr[id] ||= { id, names: {}, w: 0, l: 0, t: 0, pf: 0, pa: 0, seasons: {}, pw: 0, pl: 0, titles: [] };
+  for (const f of H.franchises) Object.assign(F(f.id).names, f.names);
+  const hh = {};
+  const pair = (a, b) => ((hh[a] ||= {})[b] ||= { w: 0, l: 0, t: 0, diff: 0, games: [] });
+  const SE = {}, candidates = [];
+  const G = g => ({ y: g[0], w: g[1], a: g[2], an: g[3], ap: g[4], b: g[5], bn: g[6], bp: g[7] });
+
+  for (const y of H.years) {
+    if (H.full) {
+      const games = H.games.filter(g => g[0] === y).map(G);
+      const ex = H.extras?.[y];
+      SE[y] = { y, src: H.source, games, final: true, through: Math.max(...games.map(g => g.w)),
+        playoffs: (H.playoffs || []).filter(p => p.y === y), champ: H.champions?.[y] || null,
+        lineup: ex?.lineups, sl: ex ? { ...ex, draft: [], faab: {} } : null };
+    } else {
+      SE[y] = { y, src: H.source, games: null, rows: H.seasons[y].map(r => ({ ...r })), final: true, playoffs: [], champ: null };
+    }
+  }
+  if (!H.full) {
+    for (const x of H.h2h) {
+      const p = pair(x.a, x.b), q = pair(x.b, x.a);
+      p.w += x.w; p.l += x.l; p.t += x.t; p.diff += x.diff;
+      q.w += x.l; q.l += x.w; q.t += x.t; q.diff -= x.diff;
+    }
+    candidates.push(...H.games.map(G));
+  }
+
+  const L = linkSleeper();
+  for (const { s, map } of L.seasons) {
+    if (!s.games.length) continue;
+    const fid = rid => map[rid]?.fid, tn = rid => map[rid]?.team;
+    const lineup = {};
+    for (const [rid, ws] of Object.entries(s.lineups || {})) lineup[fid(rid)] = ws;
+    SE[s.season] = {
+      y: s.season, src: 'Sleeper', final: s.through_reg >= s.last_reg, through: s.through_reg, sl: s, map, lineup,
+      games: s.games.map(([w, a, ap, b, bp]) => ({ y: s.season, w, a: fid(a), an: tn(a), ap, b: fid(b), bn: tn(b), bp })),
+      playoffs: s.playoffs.map(p => ({ y: s.season, label: p.label, r: p.r, a: fid(p.a), an: tn(p.a), ap: p.ap, b: fid(p.b), bn: tn(p.b), bp: p.bp, win: p.win != null ? fid(p.win) : null })),
+      champ: s.champion != null ? fid(s.champion) : null,
+    };
+  }
+
+  const covered = [];
+  for (const se of Object.values(SE)) {
+    if (se.games) {
+      covered.push(se.y);
+      se.rows = rowsFrom(se.games);
+      if (!se.map) se.map = Object.fromEntries(se.rows.map(r => [r.id, { fid: r.id, team: r.name }]));
+      candidates.push(...se.games);
+      for (const g of se.games) {
+        const p = pair(g.a, g.b), q = pair(g.b, g.a), res = g.ap > g.bp ? 'w' : g.ap < g.bp ? 'l' : 't';
+        p[res]++; q[{ w: 'l', l: 'w', t: 't' }[res]]++; p.diff += g.ap - g.bp; q.diff += g.bp - g.ap;
+        p.games.push(g); q.games.push(g);
+      }
+      // all-play: every team's score against every other score that week
+      const byW = {};
+      for (const g of se.games) (byW[g.w] ||= []).push([g.a, g.ap], [g.b, g.bp]);
+      se.weeks = Object.keys(byW).map(Number).sort((a, b) => a - b);
+      se.byW = byW;
+      const ap = {};
+      for (const list of Object.values(byW)) for (const [id, p] of list) {
+        const a = ap[id] ||= { w: 0, l: 0, t: 0 };
+        for (const [id2, p2] of list) if (id2 !== id) a[p > p2 ? 'w' : p < p2 ? 'l' : 't']++;
+      }
+      for (const r of se.rows) {
+        const a = ap[r.id], gp = r.w + r.l + r.t;
+        r.ap = a; r.exp = pct(a.w, a.l, a.t) * gp; r.luck = r.w + r.t / 2 - r.exp;
+        const lu = se.lineup?.[r.id];
+        if (lu) {
+          let act = 0, opt = 0, coach = 0;
+          for (const w of se.weeks) if (lu[w]) { act += lu[w][0]; opt += lu[w][1]; }
+          for (const g of se.games) {
+            const [me, mp, op] = g.a === r.id ? [g.a, g.ap, g.bp] : g.b === r.id ? [g.b, g.bp, g.ap] : [];
+            if (me && mp < op && lu[g.w] && lu[g.w][1] > op) coach++;
+          }
+          Object.assign(r, { eff: opt ? act / opt : 1, bench: r2(opt - act), coach });
+        }
+      }
+    }
+    se.rows.forEach((r, i) => {
+      r.rank = i + 1;
+      const f = F(r.id);
+      f.names[se.y] = r.name;
+      f.seasons[se.y] = { ...r, of: se.rows.length };
+      f.w += r.w; f.l += r.l; f.t += r.t; f.pf += r.pf; f.pa += r.pa;
+    });
+    for (const p of se.playoffs) if (p.win && p.label !== 'Consolation') {
+      const lose = p.win === p.a ? p.b : p.a;
+      F(p.win).pw++; F(lose).pl++;
+    }
+  }
+  covered.sort((a, b) => a - b);
+
+  const champs = {};
+  for (const [y, id] of Object.entries(CFG.champions || {})) if (id && fr[id]) champs[y] = id;
+  for (const se of Object.values(SE)) if (se.champ) champs[se.y] = se.champ;
+  for (const [y, id] of Object.entries(champs)) F(id).titles.push(+y);
+
+  const list = Object.values(fr).filter(f => f.w + f.l + f.t);
+  for (const f of list) {
+    const ys = Object.keys(f.names).map(Number).sort((a, b) => a - b);
+    f.name = f.names[ys[ys.length - 1]];
+    f.gp = f.w + f.l + f.t;
+    f.pct = pct(f.w, f.l, f.t);
+    const past = [];
+    for (const y of ys) {
+      const nm = f.names[y];
+      if (nm.toLowerCase() === f.name.toLowerCase()) continue;
+      const last = past[past.length - 1];
+      if (last && last.nm === nm && last.to === y - 1) last.to = y; else past.push({ nm, from: y, to: y });
+    }
+    f.past = past.map(p => `${p.nm} (${yy(p.from)}${p.to > p.from ? '–' + yy(p.to) : ''})`).join(', ');
+    const lucky = Object.values(f.seasons).filter(s => s.luck != null);
+    f.luck = lucky.length ? lucky.reduce((a, s) => a + s.luck, 0) : null;
+    f.luckYears = lucky.length;
+  }
+  list.sort((a, b) => b.w - a.w || b.pf - a.pf);
+  list.forEach((f, i) => f.rank = i + 1);
+
+  // streaks across the seasons with game-by-game data
+  const streaks = [], current = {};
+  for (const f of list) {
+    const gs = covered.flatMap(y => SE[y].games.filter(g => g.a === f.id || g.b === f.id)).sort((a, b) => a.y - b.y || a.w - b.w);
+    let run = null;
+    for (const g of gs) {
+      const mine = g.a === f.id ? g.ap : g.bp, theirs = g.a === f.id ? g.bp : g.ap;
+      const res = mine > theirs ? 'W' : mine < theirs ? 'L' : 'T';
+      if (run && run.res === res && res !== 'T') { run.n++; run.end = g; }
+      else { if (run && run.res !== 'T') streaks.push(run); run = { id: f.id, res, n: 1, start: g, end: g }; }
+    }
+    if (run) { if (run.res !== 'T') streaks.push(run); current[f.id] = run; }
+  }
+
+  const years = Object.keys(SE).map(Number).sort((a, b) => a - b);
+  const totalReg = Object.values(SE).reduce((a, se) => a + (se.games ? se.games.length : se.rows.reduce((x, r) => x + r.w + r.l + r.t, 0) / 2), 0);
+  return { fr, list, hh, SE, years, covered, candidates, champs, streaks, current, totalReg, unlinked: L.unlinked };
+}
+
+/* ------------------------------------------------------------------ display helpers */
+const cur = id => M.fr[id]?.name || id;
+const lbl = (id, nm) => !nm || nm.toLowerCase() === cur(id).toLowerCase() ? esc(cur(id)) : `${esc(nm)} [${esc(cur(id))}]`;
+const mgr = (id, inline) => MGR[id]?.name ? (inline ? `<span class="mgr-i"> · ${esc(MGR[id].name)}</span>` : `<span class="mgr">${esc(MGR[id].name)}</span>`) : '';
+const nameWithMgr = id => MGR[id]?.name ? `${esc(cur(id))} (${esc(MGR[id].name)})` : esc(cur(id));
+const partial = () => !H.full && M.covered.length ? ` <small>· ${span(M.covered)} only</small>` : '';
+const player = (pid, withPos = true) => {
+  const p = S?.players?.[pid] || H?.players?.[pid];
+  return p ? `${esc(p[0])}${withPos && p[1] ? `<span class="pos">${esc(p[1])}${p[2] ? ' · ' + esc(p[2]) : ''}</span>` : ''}` : esc(pid);
+};
+const sec = (title, body) => `<div class="sec-title">${title}</div><div class="card">${body}</div>`;
+const row = (main, meta, val, cls = '', after = '') => `<div class="rec-row${after ? ' wrap' : ''}"><div><div class="rec-main">${main}</div>${meta ? `<div class="rec-meta">${meta}</div>` : ''}</div><div class="rec-pts ${cls}">${val}</div>${after}</div>`;
+
+/* ------------------------------------------------------------------ header */
+function renderHeader() {
+  const ys = M.years;
+  $('title').textContent = `🏆 ${(CFG.leagueName || 'The League').toUpperCase()} RECORD BOOK`;
+  $('sub').textContent = `Official ${ys[0]}–${ys[ys.length - 1]} Regular Season Archive • ${M.totalReg} Matchups`;
+  const live = [...(S?.seasons || [])].reverse().find(s => s.through_reg || s.playoffs.length);
+  let txt = '';
+  if (S && live) {
+    const when = S.updated ? new Date(S.updated).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+    const where = live.champion != null ? 'season final' : live.through_reg >= live.last_reg ? (live.playoffs.length ? 'playoffs underway' : 'regular season final') : `through Week ${live.through_reg}`;
+    txt = `<span class="dot live"></span><span>Sleeper ${live.season} · ${esc(where)}${when ? ' · updated ' + esc(when) : ''}</span>`;
+  } else if (S) {
+    txt = '<span class="dot"></span><span>Sleeper connected · no games played yet</span>';
+  } else {
+    txt = '<span class="dot"></span><span>Sleeper results appear after the first automatic update</span>';
+  }
+  if (S?.sample) txt = '<span class="dot"></span><span>Preview: 2026 and player stats are SAMPLE data until the real Sleeper feed is connected</span>';
+  $('status').innerHTML = txt;
+  $('footer').textContent = `${H.years[0]}–${H.years[H.years.length - 1]} from ${H.source}` + (S?.seasons?.length ? ` · ${S.seasons[0].season} on from Sleeper, checked every few hours` : '') + '. Records are regular season unless marked playoffs.';
+}
+
+/* ------------------------------------------------------------------ standings */
+function renderStandings() {
+  const { list, champs, years } = M;
+  $('notice').innerHTML = M.unlinked.length ? `<div class="notice"><strong>Not linked to past seasons yet:</strong> ${M.unlinked.map(u => `${esc(u.team)} (Sleeper: ${esc(u.user)})`).join(', ')}. Add their Sleeper username to the managers list in data/config.json so their Sleeper games count toward their all-time record.</div>` : '';
+  const cy = Object.keys(champs).map(Number).sort((a, b) => b - a);
+  $('champs').innerHTML = cy.length ? sec('🏆 League Champions', cy.map(y => {
+    const id = champs[y], se = M.SE[y], final = se?.playoffs.find(p => p.label === 'Championship');
+    const meta = final ? `def. ${lbl(final.win === final.a ? final.b : final.a, final.win === final.a ? final.bn : final.an)} (${f2(final.win === final.a ? final.ap : final.bp)} - ${f2(final.win === final.a ? final.bp : final.ap)})` : '';
+    return row(`${lbl(id, M.fr[id].names[y])}${mgr(id, true)}`, meta, y, 'gold');
+  }).join('')) : '';
+
+  $('lb-title').textContent = `All-Time Career Leaderboard (${years[0]}–${years[years.length - 1]})`;
+  const latest = years[years.length - 1];
+  $('leaderboard').innerHTML = list.map(f => {
+    const medal = ['🥇', '🥈', '🥉'][f.rank - 1] || f.rank;
+    const ys = Object.keys(f.seasons).map(Number).sort((a, b) => b - a);
+    const chips = [];
+    if (f.titles.length) chips.push(`🏆 ${f.titles.sort().map(yy).join(', ')}`);
+    if (f.pw + f.pl) chips.push(`Playoffs ${f.pw}-${f.pl}`);
+    if (f.luck != null && (H.full || f.luckYears)) chips.push(`Luck ${sgn(f.luck)} wins${H.full ? '' : ` (${span(M.covered)})`}`);
+    const c = M.current[f.id];
+    if (c && c.end.y === latest && c.n >= 2 && c.res !== 'T') chips.push(`${c.res === 'W' ? 'Won' : 'Lost'} ${c.n} straight`);
+    return `<div class="card">
+      <div class="tc-top">
+        <div class="rk ${f.rank <= 3 ? 'rk-' + f.rank : ''}">${medal}</div>
+        <div class="tc-name">${esc(f.name)}${mgr(f.id)}</div>
+        <div><div class="tc-rec">${rec(f.w, f.l, f.t)}</div><div class="tc-sub">${f.pct.toFixed(3)} Win%</div></div>
+      </div>
+      <div class="stats-grid">
+        <div class="stat-box"><span>Total PF</span><strong>${n2(f.pf)}</strong></div>
+        <div class="stat-box"><span>Total PA</span><strong>${n2(f.pa)}</strong></div>
+        <div class="stat-box"><span>Avg PPG</span><strong>${f2(f.pf / f.gp)}</strong></div>
+      </div>
+      ${chips.length ? `<div class="chips">${chips.map(c => `<span class="chip">${esc(c)}</span>`).join('')}</div>` : ''}
+      <div class="past-names">📜 History: ${f.past ? esc(f.past) : 'Same team name every season'}</div>
+      <details><summary>Season by season</summary>${ys.map(y => {
+        const s = f.seasons[y];
+        return `<div class="mini"><b>${y}</b><span>${esc(s.name)}</span><span>${rec(s.w, s.l, s.t)}</span><span>#${s.rank}${M.champs[y] === f.id ? ' 🏆' : ''}</span></div>`;
+      }).join('')}</details>
+    </div>`;
+  }).join('');
+}
+
+/* ------------------------------------------------------------------ seasons */
+function renderSeasons() {
+  const ys = [...M.years].reverse();
+  if (!ys.includes(ui.year)) ui.year = ys[0];
+  const y = ui.year, se = M.SE[y], champ = M.champs[y];
+  $('season-pills').innerHTML = ys.map(v => `<button class="pill${v === y ? ' on' : ''}" data-y="${v}">${v}</button>`).join('');
+  $('season-title').textContent = `📅 ${y} Regular Season` + (se.final ? '' : ` · in progress, through Week ${se.through}`);
+  $('season-table').innerHTML = se.rows.map(r => {
+    const meta = [`PF: ${f2(r.pf)}`, `PA: ${f2(r.pa)}`];
+    if (r.ap) meta.push(`All-play ${rec(r.ap.w, r.ap.l, r.ap.t)}`, `Luck <span class="${r.luck >= 0 ? 'up' : 'down'}">${sgn(r.luck)}</span>`);
+    if (r.eff != null) meta.push(`Lineups ${Math.round(r.eff * 100)}%`);
+    return row(`#${r.rank} ${esc(r.name)}${champ === r.id ? ' <span class="gold">🏆</span>' : ''}${mgr(r.id, true)}`, meta.join(' • '), rec(r.w, r.l, r.t), 'blue');
+  }).join('') + (se.games ? `<div class="rec-meta" style="margin-top:10px">All-play = record if you'd played every team every week. Luck = actual wins minus that expected pace.${se.lineup ? ' Lineups = points scored ÷ best possible lineup.' : ''}</div>` : '');
+
+  // playoffs
+  const bracket = se.playoffs.filter(p => p.label !== 'Consolation');
+  if (bracket.length) {
+    const order = [...new Set(bracket.map(p => p.r))].sort((a, b) => b - a);
+    $('season-playoffs').innerHTML = sec(`🏟️ ${y} Playoffs`, order.flatMap(r => bracket.filter(p => p.r === r)).map(p => {
+      const aw = p.win === p.a;
+      return row(`${lbl(aw ? p.a : p.b, aw ? p.an : p.bn)} <span class="vs">def.</span> ${lbl(aw ? p.b : p.a, aw ? p.bn : p.an)}`, `<span class="badge b-po">${esc(p.label)}</span>`, `${f2(aw ? p.ap : p.bp)} - ${f2(aw ? p.bp : p.ap)}`, p.label === 'Championship' ? 'gold' : 'blue');
+    }).join(''));
+  } else $('season-playoffs').innerHTML = '';
+
+  // charts + weekly awards need game-by-game data
+  if (!se.games) {
+    $('season-charts').innerHTML = `<div class="card muted" style="margin-top:14px">Weekly charts, luck and weekly awards for ${y} show up once the full NFL.com game history is added.</div>`;
+    $('season-awards').innerHTML = '';
+    return;
+  }
+  const teams = [...se.rows].sort((a, b) => cur(a.id).localeCompare(cur(b.id)));
+  if (!se.rows.some(r => r.id === ui.team[y])) ui.team[y] = champ && se.rows.some(r => r.id === champ) ? champ : se.rows[0].id;
+  const maxLuck = Math.max(1, ...se.rows.map(r => Math.abs(r.luck)));
+  $('season-charts').innerHTML = `
+    <div class="sec-title">📈 Weekly Scores</div>
+    <div class="card">
+      <div class="row-ctl"><label for="chart-team">Team</label><select id="chart-team">${teams.map(r => `<option value="${esc(r.id)}"${r.id === ui.team[y] ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select></div>
+      <div class="legend"><span><i style="border-color:var(--s1)"></i>${esc(se.rows.find(r => r.id === ui.team[y]).name)}</span><span><i style="border-color:#94a3b8;border-top-style:dashed"></i>League median</span><span><i style="border-color:#475569"></i>Other teams</span></div>
+      <div class="chart" id="score-chart"><svg role="img" aria-label="Weekly scores chart"></svg><div class="tip" hidden></div></div>
+      <details><summary>Show as a table</summary><div id="score-table"></div></details>
+    </div>
+    <div class="sec-title">🍀 Luck: Wins Above or Below Expected</div>
+    <div class="card">
+      ${[...se.rows].sort((a, b) => b.luck - a.luck).map(r => `<div class="lk" title="${esc(r.name)}: ${r.w} actual wins vs ${r.exp.toFixed(1)} expected">
+        <span class="lk-name">${esc(r.name)}</span>
+        <div class="lk-track"><div>${r.luck < 0 ? `<div class="lk-bar neg" style="width:${(-r.luck / maxLuck * 100).toFixed(1)}%"></div>` : ''}</div><div>${r.luck > 0 ? `<div class="lk-bar pos" style="width:${(r.luck / maxLuck * 100).toFixed(1)}%"></div>` : ''}</div></div>
+        <span class="lk-val">${sgn(r.luck)}</span></div>`).join('')}
+      <div class="axis-note"><span>◀ Unlucky: won fewer than their scores deserved</span><span>Lucky ▶</span></div>
+    </div>`;
+  drawScores();
+
+  // weekly awards
+  const wk = se.weeks.includes(ui.week[y]) ? ui.week[y] : se.weeks[se.weeks.length - 1];
+  ui.week[y] = wk;
+  const tally = {};
+  for (const w of se.weeks) { const top = se.byW[w].reduce((a, b) => b[1] > a[1] ? b : a); tally[top[0]] = (tally[top[0]] || 0) + 1; }
+  const topT = Object.entries(tally).sort((a, b) => b[1] - a[1])[0];
+  $('season-awards').innerHTML = `<div class="sec-title">🏅 Weekly Awards</div><div class="card">
+    <div class="row-ctl"><label for="award-week">Week</label><select id="award-week">${[...se.weeks].reverse().map(w => `<option value="${w}"${w === wk ? ' selected' : ''}>Week ${w}</option>`).join('')}</select></div>
+    ${weekAwards(se, wk)}
+    <div class="rec-meta" style="margin-top:10px">Most weekly high scores in ${y}: <strong>${esc(cur(topT[0]))}</strong> (${topT[1]})</div></div>`;
+}
+
+function weekAwards(se, w) {
+  const gs = se.games.filter(g => g.w === w);
+  const sides = gs.flatMap(g => [{ id: g.a, nm: g.an, p: g.ap, o: g.b, on: g.bn, op: g.bp }, { id: g.b, nm: g.bn, p: g.bp, o: g.a, on: g.an, op: g.ap }]);
+  const by = (arr, f) => arr.reduce((a, b) => f(b) > f(a) ? b : a);
+  const hi = by(sides, s => s.p), lo = by(sides, s => -s.p);
+  const losers = sides.filter(s => s.p < s.op), winners = sides.filter(s => s.p > s.op);
+  const blow = by(winners, s => s.p - s.op), close = by(winners, s => s.op - s.p);
+  const out = [
+    ['🚀 Top score', hi.id, hi.nm, `vs ${lbl(hi.o, hi.on)}`, f2(hi.p), 'pts-hi'],
+    ['💀 Lowest score', lo.id, lo.nm, `vs ${lbl(lo.o, lo.on)}`, f2(lo.p), 'pts-lo'],
+    ['🔨 Biggest blowout', blow.id, blow.nm, `def. ${lbl(blow.o, blow.on)} (${f2(blow.p)} - ${f2(blow.op)})`, '+' + f2(blow.p - blow.op), 'pts-am'],
+    ['😱 Closest game', close.id, close.nm, `def. ${lbl(close.o, close.on)} (${f2(close.p)} - ${f2(close.op)})`, f2(close.p - close.op), 'pts-am'],
+  ];
+  if (losers.length) { const bb = by(losers, s => s.p); out.push(['💔 Bad beat (highest losing score)', bb.id, bb.nm, `lost to ${lbl(bb.o, bb.on)} (${f2(bb.op)})`, f2(bb.p), 'pts-lo']); }
+  if (winners.length) { const lw = by(winners, s => -s.p); out.push(['🍀 Luckiest win (lowest winning score)', lw.id, lw.nm, `beat ${lbl(lw.o, lw.on)} (${f2(lw.op)})`, f2(lw.p), 'pts-hi']); }
+  if (se.lineup) {
+    const bench = sides.map(s => ({ ...s, b: se.lineup[s.id]?.[w] ? se.lineup[s.id][w][1] - se.lineup[s.id][w][0] : 0 }));
+    const bw = by(bench, s => s.b);
+    if (bw.b > 0) out.push(['🪑 Benchwarmer (points left on bench)', bw.id, bw.nm, `${f2(bw.p)} scored, best lineup was ${f2(bw.p + bw.b)}${bw.p < bw.op && bw.p + bw.b > bw.op ? ' — would have won' : ''}`, f2(bw.b), 'pts-am']);
+  }
+  return out.map(([t, id, nm, meta, v, cls]) => row(`<span class="rec-meta" style="display:block;margin:0 0 2px">${t}</span>${lbl(id, nm)}`, meta, v, cls)).join('');
+}
+
+function drawScores() {
+  const box = $('score-chart');
+  if (!box) return;
+  const se = M.SE[ui.year], sel = ui.team[ui.year], svg = box.querySelector('svg'), tip = box.querySelector('.tip');
+  const W = box.clientWidth || 340, Ht = 230, m = { l: 36, r: 12, t: 12, b: 26 };
+  const weeks = se.weeks, n = weeks.length;
+  const score = {};
+  for (const w of weeks) for (const [id, p] of se.byW[w]) (score[id] ||= {})[w] = p;
+  const med = weeks.map(w => { const s = se.byW[w].map(x => x[1]).sort((a, b) => a - b); const k = s.length; return k % 2 ? s[(k - 1) / 2] : (s[k / 2 - 1] + s[k / 2]) / 2; });
+  const all = se.games.flatMap(g => [g.ap, g.bp]);
+  const lo = Math.floor(Math.min(...all) / 20) * 20, hi = Math.ceil(Math.max(...all) / 20) * 20;
+  const x = i => n === 1 ? (m.l + W - m.r) / 2 : m.l + i * (W - m.l - m.r) / (n - 1);
+  const yv = p => m.t + (1 - (p - lo) / (hi - lo || 1)) * (Ht - m.t - m.b);
+  const path = pts => pts.map((p, i) => p == null ? '' : `${i && pts[i - 1] != null ? 'L' : 'M'}${x(i).toFixed(1)},${yv(p).toFixed(1)}`).join('');
+  const ticks = []; for (let t = lo; t <= hi; t += (hi - lo) / 4) ticks.push(t);
+  const every = Math.ceil(n / Math.max(1, Math.floor((W - m.l - m.r) / 28)));
+  svg.setAttribute('viewBox', `0 0 ${W} ${Ht}`);
+  svg.innerHTML =
+    ticks.map(t => `<line x1="${m.l}" x2="${W - m.r}" y1="${yv(t)}" y2="${yv(t)}" stroke="#1e293b"/><text x="${m.l - 6}" y="${yv(t) + 4}" fill="#94a3b8" font-size="11" text-anchor="end">${Math.round(t)}</text>`).join('') +
+    weeks.map((w, i) => i % every ? '' : `<text x="${x(i)}" y="${Ht - 8}" fill="#94a3b8" font-size="11" text-anchor="middle">${w}</text>`).join('') +
+    Object.keys(score).filter(id => id !== sel).map(id => `<path d="${path(weeks.map(w => score[id][w] ?? null))}" fill="none" stroke="#475569" stroke-width="1.5" opacity="0.55"/>`).join('') +
+    `<path d="${path(med)}" fill="none" stroke="#94a3b8" stroke-width="2" stroke-dasharray="5 4"/>` +
+    `<path d="${path(weeks.map(w => score[sel]?.[w] ?? null))}" fill="none" stroke="#338ced" stroke-width="2.5"/>` +
+    weeks.map((w, i) => score[sel]?.[w] == null ? '' : `<circle cx="${x(i)}" cy="${yv(score[sel][w])}" r="4.5" fill="#338ced" stroke="#111827" stroke-width="2"/>`).join('') +
+    `<line id="xh" x1="0" x2="0" y1="${m.t}" y2="${Ht - m.b}" stroke="#cbd5e1" stroke-width="1" opacity="0"/>` +
+    `<rect x="${m.l - 10}" y="0" width="${W - m.l - m.r + 20}" height="${Ht}" fill="transparent"/>`;
+  const xh = svg.querySelector('#xh');
+  const move = e => {
+    const r = svg.getBoundingClientRect(), px = (e.clientX - r.left) * W / r.width;
+    const i = Math.max(0, Math.min(n - 1, Math.round(n === 1 ? 0 : (px - m.l) / ((W - m.l - m.r) / (n - 1)))));
+    const w = weeks[i], g = se.games.find(g => g.w === w && (g.a === sel || g.b === sel));
+    xh.setAttribute('x1', x(i)); xh.setAttribute('x2', x(i)); xh.setAttribute('opacity', '0.6');
+    let line = '';
+    if (g) {
+      const mine = g.a === sel ? g.ap : g.bp, theirs = g.a === sel ? g.bp : g.ap, opp = g.a === sel ? g.b : g.a;
+      line = `${esc(cur(sel))}: <strong>${f2(mine)}</strong><br>${mine > theirs ? 'W' : mine < theirs ? 'L' : 'T'} vs ${esc(cur(opp))} (${f2(theirs)})<br>`;
+    }
+    tip.innerHTML = `<b>Week ${w}</b>${line}League median: ${f2(med[i])}`;
+    tip.hidden = false;
+    const tx = x(i) / W * r.width;
+    tip.style.left = Math.min(r.width - tip.offsetWidth - 4, Math.max(4, tx + 10 > r.width / 2 ? tx - tip.offsetWidth - 10 : tx + 10)) + 'px';
+    tip.style.top = '8px';
+  };
+  svg.onpointermove = move; svg.onpointerdown = move;
+  svg.onpointerleave = () => { tip.hidden = true; xh.setAttribute('opacity', '0'); };
+  $('score-table').innerHTML = `<table class="data"><thead><tr><th>Week</th><th>${esc(cur(sel))}</th><th>Median</th><th>Result</th></tr></thead><tbody>${weeks.map((w, i) => {
+    const g = se.games.find(g => g.w === w && (g.a === sel || g.b === sel));
+    if (!g) return '';
+    const mine = g.a === sel ? g.ap : g.bp, theirs = g.a === sel ? g.bp : g.ap;
+    return `<tr><td>${w}</td><td>${f2(mine)}</td><td>${f2(med[i])}</td><td>${mine > theirs ? 'W' : mine < theirs ? 'L' : 'T'} ${f2(mine)}-${f2(theirs)}</td></tr>`;
+  }).join('')}</tbody></table>`;
+}
+
+/* ------------------------------------------------------------------ rivalries */
+const badge = r => r.l === 0 && r.t === 0 ? '<span class="badge b-own">🔒 UNDEFEATED</span>'
+  : r.pct >= 0.7 ? '<span class="badge b-own">🔥 DOMINANT</span>' : '<span class="badge b-even">⚔️ RIVALRY</span>';
+
+function renderRivalries() {
+  const ids = M.list.map(f => f.id), rows = [];
+  for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) {
+    const p = M.hh[ids[i]]?.[ids[j]];
+    if (!p || !(p.w + p.l + p.t)) continue;
+    const lead = p.w > p.l || (p.w === p.l && p.diff >= 0);
+    const a = lead ? ids[i] : ids[j], b = lead ? ids[j] : ids[i], r = M.hh[a][b];
+    rows.push({ a, b, ...r, pct: pct(r.w, r.l, r.t) });
+  }
+  rows.sort((x, y) => y.pct - x.pct || y.diff - x.diff);
+  $('rivalry-list').innerHTML = rows.map((r, i) => row(`#${i + 1} ${esc(cur(r.a))} <span class="vs">vs</span> ${esc(cur(r.b))}`, `Point Diff: ${r.diff >= 0 ? '+' : ''}${n2(r.diff)} pts • ${badge(r)}`, rec(r.w, r.l, r.t), 'purple')).join('');
+  const a0 = $('pick-a').value, b0 = $('pick-b').value;
+  const opts = M.list.map(f => `<option value="${esc(f.id)}">${nameWithMgr(f.id)}</option>`).join('');
+  $('pick-a').innerHTML = opts; $('pick-b').innerHTML = opts;
+  const has = v => M.list.some(f => f.id === v);
+  $('pick-a').value = has(a0) ? a0 : M.list[0]?.id;
+  $('pick-b').value = has(b0) ? b0 : M.list[1]?.id;
+  renderPicker();
+}
+
+function renderPicker() {
+  const a = $('pick-a').value, b = $('pick-b').value, out = $('pick-out');
+  $('pick-games').innerHTML = '';
+  if (a === b) { out.innerHTML = '<div class="muted">Pick two different teams.</div>'; return; }
+  const r = M.hh[a]?.[b];
+  if (!r || !(r.w + r.l + r.t)) { out.innerHTML = `<div class="muted">${esc(cur(a))} and ${esc(cur(b))} haven't played each other yet.</div>`; return; }
+  const p = pct(r.w, r.l, r.t);
+  const who = r.w > r.l ? `${esc(cur(a))} leads the series` : r.l > r.w ? `${esc(cur(b))} leads the series` : 'Series is tied';
+  const lead = r.w >= r.l ? { ...r, pct: p } : { w: r.l, l: r.w, t: r.t, pct: 1 - p };
+  out.innerHTML = `<div class="muted">${esc(cur(a))} vs ${esc(cur(b))}</div>
+    <div class="h2h-big">${r.w} – ${r.l}${r.t ? ' – ' + r.t : ''}</div>
+    <div class="muted">${who} · Point diff ${r.diff >= 0 ? '+' : ''}${n2(r.diff)} for ${esc(cur(a))}</div>
+    <div style="margin-top:8px">${badge(lead)}</div>`;
+  const gs = [...r.games].sort((x, y) => y.y - x.y || y.w - x.w);
+  if (gs.length) $('pick-games').innerHTML = sec(`Every meeting${partial()}`, gs.map(g => {
+    const aPts = g.a === a ? g.ap : g.bp, bPts = g.a === a ? g.bp : g.ap;
+    return row(`${g.y} Week ${g.w}`, `${lbl(a, g.a === a ? g.an : g.bn)} ${f2(aPts)} – ${f2(bPts)} ${lbl(b, g.a === a ? g.bn : g.an)}`, `${aPts > bPts ? esc(cur(a)) : aPts < bPts ? esc(cur(b)) : 'Tie'}`, aPts > bPts ? 'blue' : 'purple');
+  }).join(''));
+}
+
+/* ------------------------------------------------------------------ records */
+function renderRecords() {
+  const flat = gs => gs.flatMap(g => [{ y: g.y, w: g.w, id: g.a, nm: g.an, p: g.ap, oid: g.b, onm: g.bn, op: g.bp }, { y: g.y, w: g.w, id: g.b, nm: g.bn, p: g.bp, oid: g.a, onm: g.an, op: g.ap }]);
+  const wins = gs => gs.filter(g => g.ap !== g.bp).map(g => { const aw = g.ap > g.bp; return { y: g.y, w: g.w, id: aw ? g.a : g.b, nm: aw ? g.an : g.bn, p: Math.max(g.ap, g.bp), oid: aw ? g.b : g.a, onm: aw ? g.bn : g.an, op: Math.min(g.ap, g.bp), m: r2(Math.abs(g.ap - g.bp)) }; });
+  const S5 = flat(M.candidates), W5 = wins(M.candidates);
+  const covGames = M.covered.flatMap(y => M.SE[y].games), CS = flat(covGames);
+  const vs = r => `${r.y} Wk ${r.w} • vs ${lbl(r.oid, r.onm)} (${f2(r.op)})`;
+  const def = r => `${r.y} Wk ${r.w} • def. ${lbl(r.oid, r.onm)} (${f2(r.p)} - ${f2(r.op)})`;
+  const top = (title, rows, val, cls, meta) => rows.length ? sec(title, rows.map((r, i) => row(`#${i + 1} ${lbl(r.id, r.nm)}`, meta(r), val(r), cls)).join('')) : '';
+  let h = top('🚀 Top 5 Highest Single-Week Scores', [...S5].sort((a, b) => b.p - a.p).slice(0, 5), r => f2(r.p), 'pts-hi', vs)
+    + top('💀 Top 5 Hall of Shame (Lowest Scores)', [...S5].sort((a, b) => a.p - b.p).slice(0, 5), r => f2(r.p), 'pts-lo', vs)
+    + top('🔨 Top 5 Biggest Blowouts', [...W5].sort((a, b) => b.m - a.m).slice(0, 5), r => '+' + f2(r.m), 'pts-am', def)
+    + top('😱 Top 5 Closest Nail-Biters', [...W5].sort((a, b) => a.m - b.m).slice(0, 5), r => f2(r.m), 'pts-am', def);
+
+  // best seasons (all years)
+  const seasons = Object.values(M.SE).flatMap(se => se.rows.map(r => ({ ...r, y: se.y, ppg: r.pf / (r.w + r.l + r.t) })));
+  h += sec('📈 Top 5 Seasons (Points Per Game)', [...seasons].sort((a, b) => b.ppg - a.ppg).slice(0, 5).map((r, i) => row(`#${i + 1} ${lbl(r.id, r.name)}`, `${r.y} • ${rec(r.w, r.l, r.t)} • ${n2(r.pf)} PF`, f2(r.ppg), 'pts-hi')).join(''));
+  h += sec('🥶 Bottom 5 Seasons (Points Per Game)', [...seasons].sort((a, b) => a.ppg - b.ppg).slice(0, 5).map((r, i) => row(`#${i + 1} ${lbl(r.id, r.name)}`, `${r.y} • ${rec(r.w, r.l, r.t)} • ${n2(r.pf)} PF`, f2(r.ppg), 'pts-lo')).join(''));
+
+  if (covGames.length) {
+    const losers = CS.filter(r => r.p < r.op), winners = CS.filter(r => r.p > r.op);
+    h += top(`💔 Top 5 Bad Beats (Highest Losing Scores)${partial()}`, [...losers].sort((a, b) => b.p - a.p).slice(0, 5), r => f2(r.p), 'pts-lo', r => `${r.y} Wk ${r.w} • lost to ${lbl(r.oid, r.onm)} (${f2(r.op)})`);
+    h += top(`🍀 Top 5 Luckiest Wins (Lowest Winning Scores)${partial()}`, [...winners].sort((a, b) => a.p - b.p).slice(0, 5), r => f2(r.p), 'pts-hi', r => `${r.y} Wk ${r.w} • beat ${lbl(r.oid, r.onm)} (${f2(r.op)})`);
+    const st = res => [...M.streaks].filter(s => s.res === res).sort((a, b) => b.n - a.n || b.end.y - a.end.y).slice(0, 5);
+    const sm = s => `${s.start.y} Wk ${s.start.w} → ${s.end.y === s.start.y ? '' : s.end.y + ' '}Wk ${s.end.w}${M.current[s.id] === s ? ' • still going' : ''}`;
+    h += top(`🔥 Longest Winning Streaks${partial()}`, st('W'), s => s.n, 'pts-hi', sm);
+    h += top(`🧊 Longest Losing Streaks${partial()}`, st('L'), s => s.n, 'pts-lo', sm);
+    const lk = M.covered.flatMap(y => M.SE[y].rows.map(r => ({ ...r, y })));
+    h += top(`🍀 Luckiest Seasons${partial()}`, lk.filter(r => r.luck > 0).sort((a, b) => b.luck - a.luck).slice(0, 5).map(r => ({ ...r, nm: r.name })), r => sgn(r.luck), 'up', r => `${r.y} • ${rec(r.w, r.l, r.t)} • all-play ${rec(r.ap.w, r.ap.l, r.ap.t)}`);
+    h += top(`😭 Unluckiest Seasons${partial()}`, lk.filter(r => r.luck < 0).sort((a, b) => a.luck - b.luck).slice(0, 5).map(r => ({ ...r, nm: r.name })), r => sgn(r.luck), 'down', r => `${r.y} • ${rec(r.w, r.l, r.t)} • all-play ${rec(r.ap.w, r.ap.l, r.ap.t)}`);
+  } else {
+    h += `<div class="card muted" style="margin-top:14px">Streaks, bad beats and luck records appear once game-by-game data is available.</div>`;
+  }
+
+  // Sleeper lineup + player records
+  const sl = Object.values(M.SE).filter(se => se.lineup && se.games);
+  if (sl.length) {
+    const ys = span(sl.map(se => se.y));
+    const bench = sl.flatMap(se => se.games.flatMap(g => [[g.a, g.an, g.ap, g.bp, g.bn, g.b], [g.b, g.bn, g.bp, g.ap, g.an, g.a]].map(([id, nm, p, op, on, o]) => {
+      const lu = se.lineup[id]?.[g.w];
+      return lu ? { y: se.y, w: g.w, id, nm, p, op, o, on, b: lu[1] - lu[0], best: lu[1] } : null;
+    }))).filter(Boolean);
+    h += top(`🪑 Most Points Left on the Bench <small>· ${ys}</small>`, bench.sort((a, b) => b.b - a.b).slice(0, 5), r => f2(r.b), 'pts-am', r => `${r.y} Wk ${r.w} • scored ${f2(r.p)}, best lineup ${f2(r.best)} • ${r.p < r.op ? (r.best > r.op ? 'lost a game they should have won' : 'lost anyway') : 'won anyway'}`);
+    const pw = sl.flatMap(se => (se.sl.player_weeks || []).map(([w, rid, pid, pts]) => ({ y: se.y, w, id: se.map[rid]?.fid, nm: se.map[rid]?.team, pid, pts })));
+    h += pw.length ? sec(`⭐ Best Single-Player Weeks <small>· ${ys}</small>`, pw.sort((a, b) => b.pts - a.pts).slice(0, 5).map((r, i) => row(`#${i + 1} ${player(r.pid)}`, `${r.y} Wk ${r.w} • started by ${lbl(r.id, r.nm)}`, f2(r.pts), 'pts-hi')).join('')) : '';
+  }
+  $('records').innerHTML = h;
+}
+
+/* ------------------------------------------------------------------ games */
+function renderGames() {
+  const all = M.covered.flatMap(y => [...M.SE[y].games.map(g => ({ ...g })), ...M.SE[y].playoffs.map(p => ({ ...p, w: p.label, po: true }))]);
+  const ys = [...M.covered].reverse();
+  $('game-years').innerHTML = ['ALL', ...ys].map(y => `<button class="pill${String(y) === String(ui.gy) ? ' on' : ''}" data-y="${y}">${y === 'ALL' ? 'All' : y}</button>`).join('');
+  const q = ui.q.toLowerCase().trim();
+  const hits = all.filter(g => (ui.gy === 'ALL' || String(g.y) === String(ui.gy)) && (!q || `${g.y} week ${g.w} wk ${g.w} ${g.an} ${g.bn} ${cur(g.a)} ${cur(g.b)} ${g.ap} ${g.bp} ${g.po ? 'playoffs ' + g.label : ''}`.toLowerCase().includes(q)))
+    .sort((a, b) => b.y - a.y || (b.po ? 99 + (b.r || 0) : b.w) - (a.po ? 99 + (a.r || 0) : a.w));
+  $('game-count').innerHTML = `Showing ${Math.min(hits.length, ui.n)} of ${hits.length} games${partial()}`;
+  $('game-list').innerHTML = hits.length ? hits.slice(0, ui.n).map(g => {
+    const aw = g.po ? g.win === g.a : g.ap >= g.bp;
+    const [wid, wn, wp, lid, ln, lp] = aw ? [g.a, g.an, g.ap, g.b, g.bn, g.bp] : [g.b, g.bn, g.bp, g.a, g.an, g.ap];
+    const rc = RECAPS?.[[g.y, g.po ? g.week : g.w, ...[g.a, g.b].sort()].join('|')];
+    const recap = rc ? `<details class="recap"><summary>Read the recap</summary><strong>${esc(rc.t)}</strong>${rc.p.map(t => `<p>${esc(t)}</p>`).join('')}</details>` : '';
+    return row(`${lbl(wid, wn)} <span class="vs">def.</span> ${lbl(lid, ln)}`, `${g.y} ${g.po ? `<span class="badge b-po">${esc(g.label)}</span>` : `Wk ${g.w}`} • Margin ${f2(Math.abs(wp - lp))}`, `${f2(wp)} - ${f2(lp)}`, 'blue', recap);
+  }).join('') : '<div class="muted">No games match.</div>';
+  $('game-more').hidden = hits.length <= ui.n;
+  if (!M.covered.length) $('game-list').innerHTML = '<div class="muted">Game-by-game results show up here once Sleeper games are played or the full NFL.com history is added.</div>';
+}
+
+/* ------------------------------------------------------------------ players (Sleeper) */
+function renderPlayers() {
+  const sl = Object.values(M.SE).filter(se => se.sl).sort((a, b) => b.y - a.y);
+  if (!sl.length) { $('player-pills').innerHTML = ''; $('players-body').innerHTML = `<div class="card muted" style="margin-top:14px">Player stats (team MVPs, the draft, trades, waiver pickups and lineups) show up after the first automatic Sleeper update.</div>`; return; }
+  if (!sl.some(se => se.y === ui.pyear)) ui.pyear = sl[0].y;
+  $('player-pills').innerHTML = sl.map(se => `<button class="pill${se.y === ui.pyear ? ' on' : ''}" data-y="${se.y}">${se.y}</button>`).join('');
+  const se = M.SE[ui.pyear], s = se.sl, F = rid => se.map[rid]?.fid, T = rid => lbl(F(rid), se.map[rid]?.team);
+  let h = '';
+
+  // MVPs
+  const teams = se.rows.map(r => ({ r, rid: Object.keys(se.map).find(k => se.map[k].fid === r.id) })).filter(x => x.rid && s.mvps[x.rid]);
+  if (teams.length) h += sec('🏆 Team MVPs <small>· most starting-lineup points, regular season</small>', teams.map(({ r, rid }) => {
+    const [top, ...rest] = s.mvps[rid];
+    return row(`${esc(r.name)}${mgr(r.id, true)}<div style="font-weight:600;margin-top:3px">${player(top[0])}</div>`,
+      `${top[2]} starts${rest.length ? ' • next: ' + rest.slice(0, 2).map(([pid, pts]) => `${player(pid, false)} ${n1(pts)}`).join(', ') : ''}`, n1(top[1]), 'pts-hi');
+  }).join(''));
+
+  // Lineups
+  const eff = se.rows.filter(r => r.eff != null).sort((a, b) => b.eff - a.eff);
+  if (eff.length) h += sec('🧠 Lineup Grades <small>· points scored ÷ best possible lineup</small>', eff.map(r => `<div class="eff"><div><div class="rec-main" style="font-size:13px">${esc(r.name)}</div><div class="rec-meta">${n1(r.bench)} pts left on bench • ${r.coach} loss${r.coach === 1 ? '' : 'es'} the best lineup would have won</div><div class="eff-bar"><i style="width:${(r.eff * 100).toFixed(1)}%"></i></div></div><div class="rec-pts blue" style="font-size:14px">${(r.eff * 100).toFixed(1)}%</div></div>`).join(''));
+
+  // Draft
+  if (s.draft?.length) {
+    const skill = p => !['K', 'DEF'].includes(S.players?.[p.pid]?.[1]);   // kickers/defenses go last and always look like steals
+    const ranked = s.draft.filter(skill).sort((a, b) => b.pts_total - a.pts_total);
+    ranked.forEach((p, i) => p.vr = i + 1);
+    const steals = [...ranked].filter(p => p.round >= 3).sort((a, b) => (b.pick - b.vr) - (a.pick - a.vr)).slice(0, 5);
+    const busts = [...ranked].filter(p => p.round <= 3).sort((a, b) => a.pts_total - b.pts_total).slice(0, 5);
+    const byTeam = {};
+    for (const p of s.draft) byTeam[p.rid] = (byTeam[p.rid] || 0) + p.pts_team;
+    const ord = n => n + (['th', 'st', 'nd', 'rd'][(n % 100 - 20) % 10] || ['th', 'st', 'nd', 'rd'][n % 100] || 'th');
+    h += sec('💎 Draft Steals', steals.map(p => row(player(p.pid), `Pick ${p.pick} (round ${p.round}) by ${T(p.rid)} • ${ord(p.vr)}-most points of any drafted player (not counting K/DEF)`, n1(p.pts_total), 'pts-hi')).join(''));
+    h += sec('💣 Draft Busts <small>· rounds 1–3</small>', busts.map(p => row(player(p.pid), `Pick ${p.pick} (round ${p.round}) by ${T(p.rid)} • ${ord(p.vr)}-most points of any drafted player (not counting K/DEF)`, n1(p.pts_total), 'pts-lo')).join(''));
+    h += sec('📋 Draft Class Rankings <small>· starting points from each team\'s own draft picks</small>', Object.entries(byTeam).sort((a, b) => b[1] - a[1]).map(([rid, pts], i) => row(`#${i + 1} ${T(+rid)}`, '', n1(pts), 'blue')).join(''));
+  }
+
+  if (!s.draft?.length && s.draft_class && Object.keys(s.draft_class).length) {
+    h += sec('📋 Draft Class Rankings <small>· starting points from players each team drafted</small>', Object.entries(s.draft_class).sort((a, b) => b[1] - a[1]).map(([rid, pts], i) => row(`#${i + 1} ${T(rid)}`, '', n1(pts), 'blue')).join(''));
+    h += sec('💎 Best Draft Picks <small>· NFL.com didn\'t keep pick numbers</small>', (s.draft_best || []).map(([rid, pid, pts], i) => row(`#${i + 1} ${player(pid)}`, `Drafted by ${T(rid)}`, n1(pts), 'pts-hi')).join(''));
+  }
+
+  // Trades
+  if (s.trades?.length) h += `<div class="sec-title">🤝 Trades <small>· starting-lineup points after the trade${se.src === 'Sleeper' ? '' : ' · rebuilt from weekly rosters'}</small></div>` + s.trades.map(t => {
+    const tot = t.sides.map(sd => sd.players.reduce((a, [, p]) => a + p, 0));
+    const best = Math.max(...tot);
+    return `<div class="card"><div class="rec-meta">Week ${t.week}</div><div class="trade">${t.sides.map((sd, i) => `<div class="${tot[i] === best && tot.filter(x => x === best).length === 1 && best > 0 ? 'won' : ''}"><b>${T(sd.rid)} got</b>${sd.players.map(([pid, pts]) => `${player(pid, false)} <span class="mgr-i">${n1(pts)}</span>`).join('<br>') || '—'}${sd.picks.map(pk => `<br>${esc(pk)}`).join('')}${sd.faab ? `<br>$${sd.faab} FAAB` : ''}<div class="rec-meta">${n1(tot[i])} pts</div></div>`).join('')}</div></div>`;
+  }).join('');
+
+  // Waivers
+  if (s.pickups?.length) {
+    h += sec('🛒 Best Pickups <small>· starting-lineup points after the add</small>', s.pickups.slice(0, 10).map((p, i) => row(`#${i + 1} ${player(p.pid)}`, `${T(p.rid)} • Week ${p.week} • ${p.type === 'waiver' ? `$${p.bid} waiver bid` : p.type === 'free_agent' ? 'free agent' : 'added'}`, n1(p.pts), 'pts-hi')).join(''));
+    const fb = Object.entries(s.faab || {}).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+    if (fb.length) h += sec('💸 FAAB Spent', fb.map(([rid, v]) => row(T(+rid), '', '$' + v, 'blue')).join(''));
+  }
+  $('players-body').innerHTML = h || '<div class="card muted" style="margin-top:14px">No player stats for this season yet.</div>';
+}
+
+/* ------------------------------------------------------------------ tabs + start */
+function show() {
+  const h = location.hash.slice(1), t = TABS.includes(h) ? h : 'standings';
+  for (const x of TABS) {
+    $('p-' + x).hidden = x !== t;
+    document.querySelector(`.tab-bar a[href="#${x}"]`).classList.toggle('on', x === t);
+  }
+  if (t === 'seasons') drawScores();
+  if (t === 'games' && !RECAPS && H?.full) getJSON('data/recaps.json', {}).then(r => { RECAPS = r; renderGames(); });
+}
+
+function renderAll() {
+  M = build();
+  renderHeader(); renderStandings(); renderSeasons(); renderRivalries(); renderRecords(); renderGames(); renderPlayers();
+}
+
+$('pick-a').addEventListener('change', renderPicker);
+$('pick-b').addEventListener('change', renderPicker);
+$('season-pills').addEventListener('click', e => { const b = e.target.closest('.pill'); if (b) { ui.year = +b.dataset.y; renderSeasons(); } });
+$('player-pills').addEventListener('click', e => { const b = e.target.closest('.pill'); if (b) { ui.pyear = +b.dataset.y; renderPlayers(); } });
+$('game-years').addEventListener('click', e => { const b = e.target.closest('.pill'); if (b) { ui.gy = b.dataset.y === 'ALL' ? 'ALL' : +b.dataset.y; ui.n = 60; renderGames(); } });
+$('game-q').addEventListener('input', e => { ui.q = e.target.value; ui.n = 60; renderGames(); });
+$('game-more').addEventListener('click', () => { ui.n += 60; renderGames(); });
+$('p-seasons').addEventListener('change', e => {
+  if (e.target.id === 'chart-team') { ui.team[ui.year] = e.target.value; renderSeasons(); }
+  if (e.target.id === 'award-week') { ui.week[ui.year] = +e.target.value; renderSeasons(); }
+});
+addEventListener('hashchange', show);
+const ro = new ResizeObserver(() => { if (!$('p-seasons').hidden) drawScores(); });
+ro.observe(document.querySelector('.container'));
+
+(async () => {
+  try {
+    [CFG, H, S] = await Promise.all([getJSON('data/config.json', {}), getJSON('data/history.json'), getJSON('data/sleeper.json', null)]);
+    MGR = Object.fromEntries((CFG.managers || []).map(m => [m.id, m]));
+    renderAll();
+    show();
+  } catch (e) {
+    console.error(e);
+    $('sub').textContent = "Couldn't load the record book data.";
+  }
+})();
+}
+</script>
+</body>
+</html>

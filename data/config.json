@@ -1,0 +1,21 @@
+{
+  "leagueName": "The League",
+  "sleeper": {
+    "leagueId": "1386402738069340160",
+    "username": "logandunleavy",
+    "firstSeason": 2026
+  },
+  "managers": [
+    { "id": "t1",  "team": "The Chosen One",              "name": "", "sleeper": "" },
+    { "id": "t2",  "team": "Puka and rally",              "name": "", "sleeper": "" },
+    { "id": "t3",  "team": "El Stud's Favorite Prisoner", "name": "", "sleeper": "" },
+    { "id": "t4",  "team": "Goon Squad",                  "name": "", "sleeper": "" },
+    { "id": "t5",  "team": "Biden Sniffs Hair",           "name": "", "sleeper": "" },
+    { "id": "t6",  "team": "Steel City Smash",            "name": "", "sleeper": "" },
+    { "id": "t7",  "team": "Cart Rippers United",         "name": "", "sleeper": "" },
+    { "id": "t8",  "team": "DRESS FOR DUFF",              "name": "", "sleeper": "" },
+    { "id": "t9",  "team": "SHAKE AND BAKE",              "name": "", "sleeper": "" },
+    { "id": "t10", "team": "The Madden Curse",            "name": "", "sleeper": "" }
+  ],
+  "champions": { "2021": "", "2022": "", "2023": "", "2024": "", "2025": "" }
+}

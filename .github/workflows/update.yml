@@ -1,0 +1,60 @@
+name: Update from Sleeper and publish
+
+on:
+  schedule:
+    - cron: "23 */4 * * *"      # every 4 hours
+  workflow_dispatch:             # "Run workflow" button on the Actions tab
+  push:
+    branches: [main]             # any edit you make goes live right away
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: update-and-publish
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Pull the latest from Sleeper
+        # if Sleeper has a hiccup, still publish your own edits
+        continue-on-error: ${{ github.event_name == 'push' }}
+        run: python scripts/update_sleeper.py
+
+      - name: Save new results
+        id: save
+        run: |
+          if [ -n "$(git status --porcelain data)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add data
+            git commit -m "Sleeper update $(date -u '+%Y-%m-%d %H:%M UTC')"
+            git pull --rebase
+            git push
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/configure-pages@v5
+        if: steps.save.outputs.changed == 'true' || github.event_name != 'schedule'
+
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.save.outputs.changed == 'true' || github.event_name != 'schedule'
+        with:
+          path: .
+
+      - id: deploy
+        if: steps.save.outputs.changed == 'true' || github.event_name != 'schedule'
+        uses: actions/deploy-pages@v4
