@@ -997,7 +997,11 @@ function playoffResult(se, fid) {
   const done = se.src !== 'Sleeper' || se.sl?.status === 'complete' || se.champ != null;
   if (M.champs[se.y] === fid) return { txt: 'Champion', made: true, cls: 'champ' };
   const gs = se.playoffs.filter(p => p.label !== 'Consolation' && (p.a === fid || p.b === fid)).sort((a, b) => b.r - a.r);
-  if (!gs.length) return done ? { txt: 'Missed playoffs', made: false, cls: 'miss' } : { txt: 'Playoffs in progress', made: null };
+  if (!gs.length) {
+    const bracket = se.sl?.playoff_teams;   // Sleeper: everyone seeded into the winners bracket
+    if (done || (bracket?.length && !bracket.some(r => se.map?.[r]?.fid === fid))) return { txt: 'Missed playoffs', made: false, cls: 'miss' };
+    return bracket?.length ? { txt: 'In the playoffs', made: true, cls: '' } : { txt: 'Playoffs in progress', made: null };
+  }
   const g = gs[0], won = g.win === fid;
   const txt = g.label === 'Championship' ? (won ? 'Champion' : 'Runner-up')
     : g.label === '3rd place' ? (won ? '3rd place' : '4th place')
