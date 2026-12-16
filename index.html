@@ -272,6 +272,11 @@ function rowsFrom(games) {
   return Object.values(by).map(r => ({ ...r, pf: r2(r.pf), pa: r2(r.pa) })).sort((a, b) => b.w - a.w || b.pf - a.pf);
 }
 
+const pkey = pid => {
+  const p = S?.players?.[pid] || H?.players?.[pid];
+  return p ? String(p[0]).toLowerCase().replace(/[^a-z0-9]/g, '').replace(/(jr|sr|ii|iii|iv|v)$/, '') + '|' + p[1] : pid;
+};
+
 function build() {
   const fr = {};
   const F = id => fr[id] ||= { id, names: {}, w: 0, l: 0, t: 0, pf: 0, pa: 0, seasons: {}, pw: 0, pl: 0, titles: [] };
@@ -413,7 +418,9 @@ function build() {
     pYears.push(se.y);
     for (const [pid, x, n, w, l, t, pts] of se.sl.pstats) {
       const fid = se.map?.[x]?.fid ?? x;
-      const a = players[pid] ||= { pid, s: 0, w: 0, l: 0, t: 0, pts: 0, teams: {}, years: new Set() };
+      const k = pkey(pid);   // NFL.com and Sleeper number players differently, so join them by name + position
+      const a = players[k] ||= { pid, s: 0, w: 0, l: 0, t: 0, pts: 0, teams: {}, years: new Set() };
+      a.pid = pid;           // seasons run oldest to newest, so the newest ID (current NFL team) wins
       const b = a.teams[fid] ||= { s: 0, w: 0, l: 0, t: 0, pts: 0 };
       for (const o of [a, b]) { o.s += n; o.w += w; o.l += l; o.t += t; o.pts += pts; }
       a.years.add(se.y);
