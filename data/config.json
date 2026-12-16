@@ -7,15 +7,15 @@
   },
   "managers": [
     { "id": "t1",  "team": "The Chosen One",              "name": "", "sleeper": "CCollins12" },
-    { "id": "t2",  "team": "Puka and rally",              "name": "", "sleeper": "" },
-    { "id": "t3",  "team": "El Stud's Favorite Prisoner", "name": "", "sleeper": "" },
-    { "id": "t4",  "team": "Goon Squad",                  "name": "", "sleeper": "" },
+    { "id": "t2",  "team": "Puka and rally",              "name": "", "sleeper": "colin52198" },
+    { "id": "t3",  "team": "El Stud's Favorite Prisoner", "name": "", "sleeper": "johnbarry20" },
+    { "id": "t4",  "team": "Goon Squad",                  "name": "", "sleeper": "Nickl1124" },
     { "id": "t5",  "team": "Biden Sniffs Hair",           "name": "", "sleeper": "BidenSniffsHair" },
     { "id": "t6",  "team": "Steel City Smash",            "name": "", "sleeper": "sdepalma98" },
     { "id": "t7",  "team": "Cart Rippers United",         "name": "", "sleeper": "logandunleavy" },
-    { "id": "t8",  "team": "DRESS FOR DUFF",              "name": "", "sleeper": "" },
-    { "id": "t9",  "team": "SHAKE AND BAKE",              "name": "", "sleeper": "" },
-    { "id": "t10", "team": "The Madden Curse",            "name": "", "sleeper": "" }
+    { "id": "t8",  "team": "DRESS FOR DUFF",              "name": "", "sleeper": "mikestier778" },
+    { "id": "t9",  "team": "SHAKE AND BAKE",              "name": "", "sleeper": "kendallroy10" },
+    { "id": "t10", "team": "The Madden Curse",            "name": "", "sleeper": "Joe63098" }
   ],
   "champions": { "2021": "", "2022": "t8", "2023": "", "2024": "", "2025": "" }
 }
