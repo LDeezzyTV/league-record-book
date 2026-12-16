@@ -273,7 +273,8 @@ const sgn = (x, d = 1) => (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x).toFix
 const span = ys => !ys.length ? '' : ys.length === 1 ? String(ys[0]) : ys.every((y, i) => !i || y === ys[i - 1] + 1) ? `${ys[0]}–${ys[ys.length - 1]}` : ys.join(', ');
 const TABS = ['standings', 'seasons', 'rivalries', 'records', 'games', 'players', 'teams'];
 
-let CFG = {}, H = null, S = null, M = null, MGR = {}, RECAPS = null;
+let CFG = {}, H = null, S = null, M = null, MGR = {}, RECAPS = null, OWN = { unknown: [], issues: [] };
+const unk = id => /^o\d{4}-\d+$/.test(String(id));   // an older NFL.com team nobody has claimed yet
 const ui = { ff: null, year: null, pyear: 'ALL', pq: '', pk: null, ppos: 'ALL', tf: null, tsort: 's', tall: false, team: {}, week: {}, gy: 'ALL', q: '', n: 60 };
 
 async function getJSON(url, fallback) {
@@ -314,6 +315,42 @@ function linkSleeper() {
   return { seasons: out, unlinked: [...unlinked.values()] };
 }
 
+/* ------------------------------------------------------------------ who owned the older NFL.com teams */
+// data/config.json "owners": { "2017": { "Team name": "a manager's Sleeper username, or a former member's name" } }
+// Teams left blank keep NFL.com's team number ("o2017-3"): they count in their own season, not all-time.
+function applyOwners() {
+  OWN = { unknown: [], issues: [] };
+  if (!H?.teams) return;
+  const who = new Map();
+  for (const m of CFG.managers || []) for (const k of [m.id, m.name, ...String(m.sleeper || '').split(',')]) if (norm(k)) who.set(norm(k), m.id);
+  const R = {};
+  for (const [y, teams] of Object.entries(H.teams)) {
+    const typed = {};
+    for (const [k, v] of Object.entries(CFG.owners?.[y] || {})) typed[norm(k)] = String(v ?? '').trim();
+    const taken = {};
+    for (const [raw, name] of Object.entries(teams)) {
+      const v = typed[norm(name)] || '';
+      let id = norm(v) ? who.get(norm(v)) || 'x-' + norm(v) : null;
+      if (id && taken[id]) { OWN.issues.push(`${y}: "${taken[id]}" and "${name}" are both set to ${v}`); id = null; }
+      if (id?.startsWith('x-')) MGR[id] ||= { id, name: v, former: true };
+      if (id) { taken[id] = name; R[raw] = id; } else OWN.unknown.push({ y: +y, name });
+    }
+  }
+  const r = id => R[id] ?? id;
+  const keys = o => o && Object.fromEntries(Object.entries(o).map(([k, v]) => [r(k), v]));
+  H.games = H.games.map(g => R[g[2]] || R[g[5]] ? [g[0], g[1], r(g[2]), g[3], g[4], r(g[5]), g[6], g[7], g[2], g[5]] : g);
+  for (const p of H.playoffs || []) { p.ra = p.a; p.rb = p.b; p.a = r(p.a); p.b = r(p.b); p.win = r(p.win); }
+  for (const y of Object.keys(H.champions || {})) H.champions[y] = r(H.champions[y]);
+  for (const ex of Object.values(H.extras || {})) {
+    ex.pstats = ex.pstats?.map(([pid, f, ...rest]) => [pid, r(f), ...rest]);
+    ex.lineups = keys(ex.lineups); ex.mvps = keys(ex.mvps); ex.draft_class = keys(ex.draft_class);
+    ex.player_weeks = ex.player_weeks?.map(([w, f, ...rest]) => [w, r(f), ...rest]);
+    for (const t of ex.trades || []) for (const sd of t.sides) sd.rid = r(sd.rid);
+    for (const p of ex.pickups || []) p.rid = r(p.rid);
+    ex.draft_best = ex.draft_best?.map(([f, ...rest]) => [r(f), ...rest]);
+  }
+}
+
 /* ------------------------------------------------------------------ build the whole model */
 function rowsFrom(games) {
   const by = {};
@@ -336,7 +373,7 @@ function build() {
   const hh = {};
   const pair = (a, b) => ((hh[a] ||= {})[b] ||= { w: 0, l: 0, t: 0, diff: 0, games: [] });
   const SE = {}, candidates = [];
-  const G = g => ({ y: g[0], w: g[1], a: g[2], an: g[3], ap: g[4], b: g[5], bn: g[6], bp: g[7] });
+  const G = g => ({ y: g[0], w: g[1], a: g[2], an: g[3], ap: g[4], b: g[5], bn: g[6], bp: g[7], ra: g[8], rb: g[9] });
 
   for (const y of H.years) {
     if (H.full) {
@@ -428,8 +465,8 @@ function build() {
   for (const se of Object.values(SE)) if (se.champ) champs[se.y] = se.champ;
   for (const [y, id] of Object.entries(champs)) F(id).titles.push(+y);
 
-  const list = Object.values(fr).filter(f => f.w + f.l + f.t);
-  for (const f of list) {
+  const played = Object.values(fr).filter(f => f.w + f.l + f.t);
+  for (const f of played) {
     const ys = Object.keys(f.names).map(Number).sort((a, b) => a - b);
     f.name = f.names[ys[ys.length - 1]];
     f.gp = f.w + f.l + f.t;
@@ -446,6 +483,7 @@ function build() {
     f.luck = lucky.length ? lucky.reduce((a, s) => a + s.luck, 0) : null;
     f.luckYears = lucky.length;
   }
+  const list = played.filter(f => !unk(f.id));   // all-time views: only teams with a known owner
   list.sort((a, b) => b.w - a.w || b.pf - a.pf);
   list.forEach((f, i) => f.rank = i + 1);
 
@@ -490,7 +528,10 @@ function build() {
 /* ------------------------------------------------------------------ display helpers */
 const cur = id => M.fr[id]?.name || id;
 const lbl = (id, nm) => !nm || nm.toLowerCase() === cur(id).toLowerCase() ? esc(cur(id)) : `${esc(nm)} [${esc(cur(id))}]`;
-const mgr = (id, inline) => MGR[id]?.name ? (inline ? `<span class="mgr-i"> · ${esc(MGR[id].name)}</span>` : `<span class="mgr">${esc(MGR[id].name)}</span>`) : '';
+const mgr = (id, inline) => {
+  const m = MGR[id], txt = m?.name ? esc(m.name) + (m.former ? ' · former member' : '') : unk(id) ? 'owner unknown' : '';
+  return !txt ? '' : inline ? `<span class="mgr-i"> · ${txt}</span>` : `<span class="mgr">${txt}</span>`;
+};
 const nameWithMgr = id => MGR[id]?.name ? `${esc(cur(id))} (${esc(MGR[id].name)})` : esc(cur(id));
 const partial = () => !H.full && M.covered.length ? ` <small>· ${span(M.covered)} only</small>` : '';
 const player = (pid, withPos = true) => {
@@ -528,7 +569,16 @@ function renderHeader() {
 /* ------------------------------------------------------------------ standings */
 function renderStandings() {
   const { list, champs, years } = M;
-  $('notice').innerHTML = M.unlinked.length ? `<div class="notice"><strong>Not linked to past seasons yet:</strong> ${M.unlinked.map(u => `${esc(u.team)} (Sleeper: ${esc(u.user)})`).join(', ')}. Add their Sleeper username to the managers list in data/config.json so their Sleeper games count toward their all-time record.</div>` : '';
+  let notes = M.unlinked.length ? `<div class="notice"><strong>Not linked to past seasons yet:</strong> ${M.unlinked.map(u => `${esc(u.team)} (Sleeper: ${esc(u.user)})`).join(', ')}. Add their Sleeper username to the managers list in data/config.json so their Sleeper games count toward their all-time record.</div>` : '';
+  if (OWN.issues.length) notes += `<div class="notice"><strong>Check the owners list in data/config.json:</strong> ${OWN.issues.map(esc).join('; ')}. Only the first one counts until that's fixed.</div>`;
+  if (OWN.unknown.length) {
+    const by = {};
+    for (const u of OWN.unknown) (by[u.y] ||= []).push(u.name);
+    const uy = Object.keys(by).map(Number).sort((a, b) => a - b);
+    notes += `<div class="notice" id="owner-notice"><strong>Who had these teams?</strong> ${OWN.unknown.length} team${OWN.unknown.length === 1 ? '' : 's'} from ${span(uy)} ${OWN.unknown.length === 1 ? "doesn't" : "don't"} have an owner filled in yet. They still count in their own season's standings, records and games, just not toward anyone's all-time record. Know who had one? Tell the commish.
+      <details><summary>See the list</summary>${[...uy].reverse().map(y => `<div style="margin-top:6px"><b>${y}:</b> ${by[y].map(esc).join(', ')}</div>`).join('')}</details></div>`;
+  }
+  $('notice').innerHTML = notes;
   const cy = Object.keys(champs).map(Number).sort((a, b) => b - a);
   $('champs').innerHTML = cy.length ? sec('🏆 League Champions', cy.map(y => {
     const id = champs[y], se = M.SE[y], final = se?.playoffs.find(p => p.label === 'Championship');
@@ -580,8 +630,9 @@ function renderSeasons() {
     const meta = [`PF: ${f2(r.pf)}`, `PA: ${f2(r.pa)}`];
     if (r.ap) meta.push(`All-play ${rec(r.ap.w, r.ap.l, r.ap.t)}`, `Luck <span class="${r.luck >= 0 ? 'up' : 'down'}">${sgn(r.luck)}</span>`);
     if (r.eff != null) meta.push(`Lineups ${Math.round(r.eff * 100)}%`);
-    return row(`#${r.rank} ${esc(r.name)}${champ === r.id ? ' <span class="gold">🏆</span>' : ''}${mgr(r.id, true)}`, meta.join(' • '), rec(r.w, r.l, r.t), 'blue');
-  }).join('') + (se.games ? `<div class="rec-meta" style="margin-top:10px">All-play = record if you'd played every team every week. Luck = actual wins minus that expected pace.${se.lineup ? ' Lineups = points scored ÷ best possible lineup.' : ''}</div>` : '');
+    return row(`#${r.rank} ${H.teams?.[y] ? lbl(r.id, r.name) : esc(r.name)}${champ === r.id ? ' <span class="gold">🏆</span>' : ''}${mgr(r.id, true)}`, meta.join(' • '), rec(r.w, r.l, r.t), 'blue');
+  }).join('') + (se.games ? `<div class="rec-meta" style="margin-top:10px">All-play = record if you'd played every team every week. Luck = actual wins minus that expected pace.${se.lineup ? ' Lineups = points scored ÷ best possible lineup.' : ''}${H.teams?.[y] && se.rows.some(r => !unk(r.id) && r.name.toLowerCase() !== cur(r.id).toLowerCase()) ? ' [Brackets] = that franchise\'s current team name.' : ''}</div>` : '')
+    + (H.missing?.[y]?.length && se.src !== 'Sleeper' ? `<div class="rec-meta" id="missing-weeks" style="margin-top:6px">NFL.com's archive no longer has Week ${H.missing[y].join(' and ')} of ${y}, so those games aren't counted anywhere on this site.</div>` : '');
 
   // playoffs
   const bracket = se.playoffs.filter(p => p.label !== 'Consolation');
@@ -807,13 +858,13 @@ function renderGames() {
   const ys = [...M.covered].reverse();
   $('game-years').innerHTML = ['ALL', ...ys].map(y => `<button class="pill${String(y) === String(ui.gy) ? ' on' : ''}" data-y="${y}">${y === 'ALL' ? 'All' : y}</button>`).join('');
   const q = ui.q.toLowerCase().trim();
-  const hits = all.filter(g => (ui.gy === 'ALL' || String(g.y) === String(ui.gy)) && (!q || `${g.y} week ${g.w} wk ${g.w} ${g.an} ${g.bn} ${cur(g.a)} ${cur(g.b)} ${g.ap} ${g.bp} ${g.po ? 'playoffs ' + g.label : ''}`.toLowerCase().includes(q)))
+  const hits = all.filter(g => (ui.gy === 'ALL' || String(g.y) === String(ui.gy)) && (!q || `${g.y} week ${g.w} wk ${g.w} ${g.an} ${g.bn} ${cur(g.a)} ${cur(g.b)} ${[g.a, g.b].map(i => `${MGR[i]?.sleeper || ''} ${MGR[i]?.name || ''}`).join(' ')} ${g.ap} ${g.bp} ${g.po ? 'playoffs ' + g.label : ''}`.toLowerCase().includes(q)))
     .sort((a, b) => b.y - a.y || (b.po ? 99 + (b.r || 0) : b.w) - (a.po ? 99 + (a.r || 0) : a.w));
   $('game-count').innerHTML = `Showing ${Math.min(hits.length, ui.n)} of ${hits.length} games${partial()}`;
   $('game-list').innerHTML = hits.length ? hits.slice(0, ui.n).map(g => {
     const aw = g.po ? g.win === g.a : g.ap >= g.bp;
     const [wid, wn, wp, lid, ln, lp] = aw ? [g.a, g.an, g.ap, g.b, g.bn, g.bp] : [g.b, g.bn, g.bp, g.a, g.an, g.ap];
-    const rc = RECAPS?.[[g.y, g.po ? g.week : g.w, ...[g.a, g.b].sort()].join('|')];
+    const rc = RECAPS?.[[g.y, g.po ? g.week : g.w, ...[g.ra ?? g.a, g.rb ?? g.b].sort()].join('|')];
     const recap = rc ? `<details class="recap"><summary>Read the recap</summary><strong>${esc(rc.t)}</strong>${rc.p.map(t => `<p>${esc(t)}</p>`).join('')}</details>` : '';
     return row(`${lbl(wid, wn)} <span class="vs">def.</span> ${lbl(lid, ln)}`, `${g.y} ${g.po ? `<span class="badge b-po">${esc(g.label)}</span>` : `Wk ${g.w}`} • Margin ${f2(Math.abs(wp - lp))}`, `${f2(wp)} - ${f2(lp)}`, 'blue', recap);
   }).join('') : '<div class="muted">No games match.</div>';
@@ -1104,7 +1155,7 @@ function drawRankChart() {
       return `<g><title>${p.y}: ${ord(p.r)} in the regular season — ${esc(p.p.txt)}</title>
         <circle cx="${x(p.i)}" cy="${yv(p.r)}" r="${p.p.cls === 'champ' ? 8 : 6}" fill="${c}" stroke="#111827" stroke-width="2"/>
         <text x="${x(p.i)}" y="${yv(p.r) - 12}" fill="#f8fafc" font-size="12" font-weight="700" text-anchor="middle">${ord(p.r)}${p.live ? '*' : ''}</text>
-        <text x="${x(p.i)}" y="${Ht - 6}" fill="#94a3b8" font-size="11" text-anchor="middle">${p.y}</text></g>`;
+        <text x="${x(p.i)}" y="${Ht - 6}" fill="#94a3b8" font-size="11" text-anchor="middle">${ys.length > 7 ? yy(p.y) : p.y}</text></g>`;
     }).join('');
 }
 
@@ -1167,6 +1218,7 @@ ro.observe(document.querySelector('.container'));
   try {
     [CFG, H, S] = await Promise.all([getJSON('data/config.json', {}), getJSON('data/history.json'), getJSON('data/sleeper.json', null)]);
     MGR = Object.fromEntries((CFG.managers || []).map(m => [m.id, m]));
+    applyOwners();
     renderAll();
     show();
   } catch (e) {
