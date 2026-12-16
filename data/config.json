@@ -17,5 +17,5 @@
     { "id": "t9",  "team": "SHAKE AND BAKE",              "name": "", "sleeper": "" },
     { "id": "t10", "team": "The Madden Curse",            "name": "", "sleeper": "" }
   ],
-  "champions": { "2021": "", "2022": "", "2023": "", "2024": "", "2025": "" }
+  "champions": { "2021": "", "2022": "t8", "2023": "", "2024": "", "2025": "" }
 }
