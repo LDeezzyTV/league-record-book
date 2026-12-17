@@ -1556,7 +1556,8 @@ function renderPicker() {
   const pf = r.games.reduce((s, g) => s + (g.a === a ? g.ap : g.bp), 0), pa = r.games.reduce((s, g) => s + (g.a === a ? g.bp : g.ap), 0);
   out.innerHTML = `<div class="vs-out">${side(a)}<div class="vs-score">${r.w}<span class="d">–</span>${r.l}${r.t ? `<span class="d">–</span>${r.t}` : ''}</div>${side(b)}</div>
     <div class="vs-bar">${r.w ? `<i style="flex:${r.w};background:var(--win)"></i>` : ''}${r.t ? `<i style="flex:${r.t};background:var(--tie)"></i>` : ''}${r.l ? `<i style="flex:${r.l};background:var(--loss)"></i>` : ''}</div>
-    <div class="vs-meta">${whoL} · ${gp} game${gp === 1 ? '' : 's'} · ${badge(lead)}</div>
+    <div class="riv-hl">${rivLine(a, b).hl}</div><div class="riv-sub">${rivLine(a, b).sub}</div>
+    <div class="vs-meta" style="margin-top:10px">${whoL} · ${gp} game${gp === 1 ? '' : 's'} · ${badge(lead)}</div>
     <div class="vs-meta muted small" style="margin-top:6px">Point diff ${sgn(r.diff, 2)} for ${esc(mname(a))}${r.games.length ? ` · avg score ${f2(pf / r.games.length)}–${f2(pa / r.games.length)}` : ''}</div>
     <a class="btn full" href="${rivHref(a, b)}">Open the full rivalry page: bragging rights, streaks, classic games →</a>`;
   const gs = [...r.games].sort((x, y) => y.y - x.y || y.w - x.w);
@@ -1570,6 +1571,27 @@ function renderPicker() {
 /* ------------------------------------------------------------------ rivalry pages: #rivalry/t7/t2 */
 const rivHref = (a, b) => `#rivalry/${encodeURIComponent(a)}/${encodeURIComponent(b)}`;
 const wkLbl = g => g.label ? `${g.y} ${g.label === 'Consolation' ? 'consolation' : g.label.toLowerCase()}` : `${g.y} · Week ${g.w}`;
+
+// the trash-talk headline for a vs b (regular season series)
+function rivLine(a, b) {
+  const r = M.hh[a]?.[b] || { w: 0, l: 0, t: 0, games: [] }, A = esc(mname(a)), B = esc(mname(b)), gp = r.w + r.l + r.t;
+  if (!gp) return { hl: 'Only met in the playoffs', sub: '' };
+  const lead = r.w > r.l ? 'a' : r.l > r.w ? 'b' : null;
+  const [LW, LL] = lead === 'b' ? [r.l, r.w] : [r.w, r.l], [LN, TN] = lead === 'b' ? [B, A] : [A, B];
+  const lp = (LW + r.t / 2) / gp;
+  let hl, sub = '';
+  if (!lead) { hl = `Dead even at ${rec(r.w, r.l, r.t)}`; sub = 'Somebody has to break the tie.'; }
+  else if (LL === 0 && !r.t) { hl = `${TN} has never beaten ${LN}`; sub = `${LW}-0 all-time. Not once.`; }
+  else if (lp >= 0.7) { hl = `${LN} owns ${TN}`; sub = `${rec(LW, LL, r.t)} all-time. Time to start paying rent.`; }
+  else if (lp >= 0.6) { hl = `${LN} has ${TN}'s number`; sub = `${rec(LW, LL, r.t)} all-time.`; }
+  else { hl = `${LN} holds a slim edge`; sub = `${rec(LW, LL, r.t)} all-time. Too close to talk trash. (Do it anyway.)`; }
+  const gs = [...r.games].sort((x, y) => y.y - x.y || y.w - x.w).map(g => sideOf(g, a));
+  const res = g => g.p > g.op ? 'a' : g.p < g.op ? 'b' : 't', first = gs[0] && res(gs[0]);
+  let n = 0;
+  for (const g of gs) { if (res(g) !== first) break; n++; }
+  if (first && first !== 't' && n >= 2) sub += ` ${first === 'a' ? A : B} has won the last ${n} straight.`;
+  return { hl, sub };
+}
 
 function renderRivalry() {
   const [a, b] = ui.riv, el = $('p-rivalry');
@@ -1586,7 +1608,7 @@ function renderRivalry() {
   const gp = r.w + r.l + r.t;
 
   let h = `<a class="back" href="#rivalries">← All rivalries</a>`;
-  let hl, sub = '';
+  let hl = '', sub = '';
   if (!gp && !po.length) {
     el.innerHTML = h + `<div class="vs-card" style="margin-top:14px"><div class="vs-out">${side(a)}<div class="vs-score muted">—</div>${side(b)}</div><div class="vs-meta">They haven't played each other yet.</div></div>`;
     return;
@@ -1599,16 +1621,7 @@ function renderRivalry() {
     if (res === 'a' && (!bestA || run.n >= bestA.n)) bestA = { ...run };
     if (res === 'b' && (!bestB || run.n >= bestB.n)) bestB = { ...run };
   }
-  const lead = r.w > r.l ? 'a' : r.l > r.w ? 'b' : null;
-  const [LW, LL] = lead === 'b' ? [r.l, r.w] : [r.w, r.l], [LN, TN] = lead === 'b' ? [B, A] : [A, B];
-  const lp = gp ? (LW + r.t / 2) / gp : 0;
-  if (!gp) hl = 'Only met in the playoffs';
-  else if (!lead) { hl = `Dead even at ${rec(r.w, r.l, r.t)}`; sub = 'Somebody has to break the tie.'; }
-  else if (LL === 0 && !r.t) { hl = `${TN} has never beaten ${LN}`; sub = `${LW}-0 all-time. Not once.`; }
-  else if (lp >= 0.7) { hl = `${LN} owns ${TN}`; sub = `${rec(LW, LL, r.t)} all-time. Time to start paying rent.`; }
-  else if (lp >= 0.6) { hl = `${LN} has ${TN}'s number`; sub = `${rec(LW, LL, r.t)} all-time.`; }
-  else { hl = `${LN} holds a slim edge`; sub = `${rec(LW, LL, r.t)} all-time. Too close to talk trash. (Do it anyway.)`; }
-  if (run && run.res !== 't' && run.n >= 2) sub += ` ${run.res === 'a' ? A : B} has won the last ${run.n} straight.`;
+  ({ hl, sub } = rivLine(a, b));
 
   const pf = gs.reduce((s, g) => s + g.p, 0), pa = gs.reduce((s, g) => s + g.op, 0);
   h += `<div class="vs-card" style="margin-top:14px"><div class="vs-out">${side(a)}<div class="vs-score">${r.w}<span class="d">–</span>${r.l}${r.t ? `<span class="d">–</span>${r.t}` : ''}</div>${side(b)}</div>
@@ -1969,9 +1982,9 @@ function renderPxBody(a) {
 }
 
 /* ------------------------------------------------------------------ routing + start */
-function route() {
+function route(to) {
   if (!M) return;
-  let h = decodeURIComponent(location.hash.slice(1));
+  let h = decodeURIComponent(typeof to === 'string' ? to : location.hash.slice(1));
   if (h.startsWith('team-')) h = 'manager/' + h.slice(5);
   if (h === 'standings') h = 'home';
   if (h === 'teams') h = 'managers';
@@ -2015,6 +2028,9 @@ function renderAll() {
 
 // clicks anywhere: table rows that link, player names, bracket games, the "every player" button
 document.addEventListener('click', e => {
+  // in-page links to the new pages switch directly, so they work even where the address can't change
+  const go = e.target.closest('a[href^="#rivalry/"], a[href="#trophies"]');
+  if (go) { e.preventDefault(); const h = go.getAttribute('href'); try { history.pushState(null, '', h); } catch (_) {} route(h.slice(1)); return; }
   const tr = e.target.closest('tr[data-href]');
   if (tr && !e.target.closest('a')) { location.hash = tr.dataset.href; return; }
   const link = e.target.closest('.plink');
@@ -2036,7 +2052,7 @@ $('pick-b').addEventListener('change', renderPicker);
 $('rivalry-body').addEventListener('click', e => {
   const td = e.target.closest('td[data-a]');
   if (!td) return;
-  location.hash = rivHref(td.dataset.a, td.dataset.b);
+  const h = rivHref(td.dataset.a, td.dataset.b); try { history.pushState(null, '', h); } catch (_) {} route(h.slice(1));
 });
 $('players-body').addEventListener('input', e => { if (e.target.id === 'pl-q') { ui.pq = e.target.value; renderExplorer(); } });
 $('players-body').addEventListener('change', e => {
@@ -2065,7 +2081,8 @@ $('p-seasons').addEventListener('change', e => {
   if (e.target.id === 'chart-team') { ui.team[ui.year] = e.target.value; renderSeasons(); }
   if (e.target.id === 'award-week') { ui.week[ui.year] = +e.target.value; renderSeasons(); }
 });
-addEventListener('hashchange', route);
+addEventListener('hashchange', () => route());
+addEventListener('popstate', () => route());
 let rz;
 new ResizeObserver(() => { cancelAnimationFrame(rz); rz = requestAnimationFrame(() => { if (!$('p-seasons').hidden) { drawScores(); drawBracket(); } if (!$('p-manager').hidden) drawRankChart(); }); }).observe(document.querySelector('main'));
 
