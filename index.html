@@ -166,6 +166,13 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .tbl td.l { white-space: normal; }
 .tbl td.grow { width: 100%; max-width: 0; }
 .tbl .stk { margin-left: 4px; }
+.tbl.st th[data-st] { cursor: pointer; user-select: none; }
+.tbl.st th[data-st]:hover { color: var(--ink); }
+.tbl.st th.on { color: var(--gold); }
+.tbl.st td.on { font-weight: 700; color: var(--ink); background: rgba(242,193,78,.05); }
+.tbl.st td.on.pos { color: var(--pos); } .tbl.st td.on.neg { color: var(--neg); }
+.sortbar { display: flex; align-items: center; gap: 10px; margin: -4px 0 12px; font-size: 13px; color: var(--muted); }
+.sortbar select { width: auto; min-height: 40px; }
 @media (max-width: 680px) { .tbl .stk { display: none; } .rc-top .big { font-size: 36px; } .mx th.rh .nmx { display: none; } }
 .tbl tbody tr:last-child td { border-bottom: 0; }
 .tbl tbody tr { transition: background .12s; }
@@ -470,6 +477,12 @@ footer b { color: var(--muted); font: 700 15px/1 var(--display); letter-spacing:
 .tc-r { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 0; }
 .tc-r + .tc-r { border-top: 1px solid var(--line); }
 .tc-r .x { font-size: 12.5px; color: var(--ink2); text-align: right; flex: none; max-width: 50%; }
+.tc-r .who { flex: 1; }
+.tc-top { font-size: 10.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-top: 10px; }
+.tc-n { flex: none; width: 18px; font: 700 15px/1 var(--display); color: var(--dim); }
+.tc-r.first .tc-n { color: var(--gold); }
+.tc.bad .tc-r.first .tc-n { color: #f87171; }
+.tc-r.first .x { color: var(--ink); font-weight: 600; }
 
 /* rivalry pages */
 .riv-hl { text-align: center; margin-top: 18px; font: 800 clamp(24px, 4vw, 36px)/1.05 var(--display); text-transform: uppercase; letter-spacing: .01em; }
@@ -576,7 +589,7 @@ const PAGES = ['home', 'managers', 'manager', 'seasons', 'rivalries', 'rivalry',
 
 let CFG = {}, H = null, S = null, M = null, MGR = {}, RECAPS = null, OWN = { unknown: [], issues: [] };
 const unk = id => /^o\d{4}-\d+$/.test(String(id));   // an older NFL.com team nobody has claimed yet
-const ui = { page: null, mid: null, riv: null, year: null, pq: '', pk: null, ppos: 'ALL', tf: null, tsort: 's', tall: false, team: {}, week: {}, gy: 'ALL', gw: null, q: '', n: 60, flash: null };
+const ui = { page: null, mid: null, riv: null, st: 'rank', year: null, pq: '', pk: null, ppos: 'ALL', tf: null, tsort: 's', tall: false, team: {}, week: {}, gy: 'ALL', gw: null, q: '', n: 60, flash: null };
 
 async function getJSON(url, fallback) {
   try {
@@ -952,6 +965,37 @@ function finalOf(y) {
   return { oid: aw ? fin.b : fin.a, onm: aw ? fin.bn : fin.an, p: aw ? fin.ap : fin.bp, op: aw ? fin.bp : fin.ap };
 }
 
+const ST_SORTS = [['rank', 'Record'], ['pct', 'Win %'], ['pf', 'Points'], ['ppg', 'Points per game'], ['po', 'Playoff wins'], ['luck', 'Luck: luckiest first'], ['unluck', 'Luck: unluckiest first'], ['titles', 'Titles']];
+const ST_KEY = {
+  rank: f => -f.rank, pct: f => f.pct, pf: f => f.pf, ppg: f => f.pf / f.gp,
+  po: f => f.pw + (f.pw + f.pl ? f.pw / (f.pw + f.pl) : 0) / 100, luck: f => f.luck ?? -1e9, unluck: f => -(f.luck ?? 1e9), titles: f => f.titles.length + f.pct / 10,
+};
+function standTbl() {
+  const k = ui.st, latest = M.years[M.years.length - 1];
+  const hideP = ['pf', 'ppg', 'po', 'luck', 'unluck'].includes(k) ? 'hs' : '';   // make room on phones for the sorted column
+  const list = [...M.list].sort((a, b) => ST_KEY[k](b) - ST_KEY[k](a) || a.rank - b.rank);
+  // a column hidden on small screens shows while it's the one being sorted by
+  const th = (key, label, cls = '') => `<th class="${key === k || (key === 'luck' && k === 'unluck') ? 'on' : cls}" data-st="${key}">${label}${key === k || (key === 'luck' && k === 'unluck') ? (k === 'unluck' ? ' ▲' : ' ▼') : ''}</th>`;
+  const td = (key, html, cls = '', extra = '') => `<td class="${key === k || (key === 'luck' && k === 'unluck') ? 'on' : cls} ${extra}">${html}</td>`;
+  return `<table class="tbl st">
+    <thead><tr><th class="rk">#</th><th class="l">Manager</th>${th('rank', 'Record')}${th('pct', 'Win %', hideP)}${th('pf', 'Points', 'hxs')}${th('ppg', 'PPG', 'hs')}${th('po', 'Playoffs', 'hs')}${th('luck', 'Luck', 'hs')}${th('titles', 'Titles')}</tr></thead>
+    <tbody>${list.map((f, i) => {
+      const c = M.current[f.id], n = i + 1;
+      const streak = c && c.end.y === latest && c.n >= 2 && c.res !== 'T' ? `<span class="pill-wl stk ${c.res.toLowerCase()}">${c.res}${c.n}</span>` : '';
+      return `<tr class="go" data-href="${href(f.id)}">
+      <td class="rk">${n <= 3 ? `<span class="medal m${n}">${n}</span>` : n}</td>
+      <td class="l grow">${who(f.id)}</td>
+      ${td('rank', `<b>${rec(f.w, f.l, f.t)}</b>${streak}`)}
+      ${td('pct', p3(f.pct), hideP)}
+      ${td('pf', n0(f.pf), 'hxs')}
+      ${td('ppg', f2(f.pf / f.gp), 'hs')}
+      ${td('po', f.pw + f.pl ? rec(f.pw, f.pl, 0) : '—', 'hs')}
+      ${td('luck', f.luck != null ? sgn(f.luck) : '—', 'hs', f.luck > 0 ? 'pos' : f.luck < 0 ? 'neg' : '')}
+      ${td('titles', f.titles.length ? `<span class="cups" title="${[...f.titles].sort().join(', ')}">${'🏆'.repeat(Math.min(3, f.titles.length))}${f.titles.length > 3 ? '×' + f.titles.length : ''}</span>` : '<span class="muted">—</span>')}</tr>`;
+    }).join('')}</tbody></table>`;
+}
+function setSort(k) { ui.st = k; $('home-stand').innerHTML = standTbl(); if ($('st-sort')) $('st-sort').value = k; }
+
 function renderHome() {
   const { list, champs, years } = M;
   const y0 = years[0], y1 = years[years.length - 1];
@@ -1001,25 +1045,10 @@ function renderHome() {
     return `<a class="tro shame" href="#seasons/${y}"><div class="y">${y}</div><div class="t">${esc(r.name)}</div><div class="m">${av(r.id, 'sm')}<span>${esc(mname(r.id) || 'owner unknown')} · ${rec(r.w, r.l, r.t)}</span></div></a>`;
   }).join('')}</div>`;
 
-  // standings
-  const latest = y1;
-  h += SH('All-time standings', `${y0}–${y1} · regular season`, '<a class="more" href="#managers">All managers →</a>') + `<div class="card flush"><div class="tbl-wrap"><table class="tbl">
-    <thead><tr><th class="rk">#</th><th class="l">Manager</th><th>Record</th><th>Win %</th><th class="hxs">Points</th><th class="hs">PPG</th><th class="hs">Playoffs</th><th class="hs">Luck</th><th>Titles</th></tr></thead>
-    <tbody>${list.map(f => {
-      const c = M.current[f.id];
-      const streak = c && c.end.y === latest && c.n >= 2 && c.res !== 'T' ? `<span class="pill-wl stk ${c.res.toLowerCase()}">${c.res}${c.n}</span>` : '';
-      return `<tr class="go" data-href="${href(f.id)}">
-      <td class="rk">${f.rank <= 3 ? `<span class="medal m${f.rank}">${f.rank}</span>` : f.rank}</td>
-      <td class="l grow">${who(f.id)}</td>
-      <td class="strong">${rec(f.w, f.l, f.t)}${streak}</td>
-      <td>${p3(f.pct)}</td>
-      <td class="hxs">${n0(f.pf)}</td>
-      <td class="hs">${f2(f.pf / f.gp)}</td>
-      <td class="hs">${f.pw + f.pl ? rec(f.pw, f.pl, 0) : '—'}</td>
-      <td class="hs ${f.luck > 0 ? 'pos' : f.luck < 0 ? 'neg' : ''}">${f.luck != null ? sgn(f.luck) : '—'}</td>
-      <td>${f.titles.length ? `<span class="cups" title="${[...f.titles].sort().join(', ')}">${'🏆'.repeat(Math.min(3, f.titles.length))}${f.titles.length > 3 ? '×' + f.titles.length : ''}</span>` : '<span class="muted">—</span>'}</td></tr>`;
-    }).join('')}</tbody></table></div></div>
-    <div class="note">Tap a manager for their full career page. Luck = actual wins minus the wins their weekly scores deserved. W/L tag = current streak.</div>`;
+  // standings (sortable: dropdown or tap a column header)
+  h += SH('All-time standings', `${y0}–${y1} · regular season`, '<a class="more" href="#managers">All managers →</a>') + `<div class="sortbar"><label for="st-sort">Sort by</label><select id="st-sort">${ST_SORTS.map(([k, t]) => `<option value="${k}"${k === ui.st ? ' selected' : ''}>${t}</option>`).join('')}</select></div>
+    <div class="card flush"><div class="tbl-wrap" id="home-stand">${standTbl()}</div></div>
+    <div class="note">Tap a manager for their full career page, or a column name to sort by it. Luck = actual wins minus the wins their weekly scores deserved. W/L tag = current streak.</div>`;
 
   // record highlights
   const tile = (lab, val, cls, whoH, ctx) => `<a class="card rc" href="#records"><div class="h3">${lab}</div><div class="rc-top" style="border:0;padding:0;margin:0"><div class="big ${cls}">${val}</div>${whoH}<div class="ctx">${ctx}</div></div></a>`;
@@ -1708,7 +1737,10 @@ function renderRivalry() {
 // every badge is worked out from the record book itself, so it updates on its own as Sleeper seasons come in
 function computeBadges() {
   const L = M.list.filter(f => !MGR[f.id]?.former || f.gp >= 13), out = [];
-  const add = (k, icon, name, desc, tone, holders) => { holders = holders.filter(x => x && hasPage(x.id)); if (holders.length) out.push({ k, icon, name, desc, tone, holders }); };
+  const add = (k, icon, name, desc, tone, holders, board) => { holders = holders.filter(x => x && hasPage(x.id)); if (holders.length) out.push({ k, icon, name, desc, tone, holders, board }); };
+  const lk = f => f.luck;   // luck boards only list lucky (or unlucky) managers
+  // top 5 for the one-winner badges, so the trophy page shows who's chasing
+  const top5 = (fn, fmt, dir = 1) => L.map(f => ({ f, v: fn(f) })).filter(x => x.v != null && (fn !== lk || dir * x.v > 0)).sort((a, b) => dir * (b.v - a.v)).slice(0, 5).map(x => ({ id: x.f.id, txt: fmt(x.v) }));
   const tops = (fn, dir = 1) => { const v = L.map(f => ({ f, v: fn(f) })).filter(x => x.v != null); if (!v.length) return []; const m = Math.max(...v.map(x => dir * x.v)); return v.filter(x => dir * x.v === m); };
   const done = M.years.filter(y => M.SE[y].final && M.SE[y].rows.length >= 4);
   const count = fn => f => done.filter(y => fn(y, f)).length;
@@ -1729,28 +1761,28 @@ function computeBadges() {
     return ys.length ? { id: f.id, txt: `${ys.length > 1 ? ys.length + '× · ' : ''}${ys.join(', ')}`, n: ys.length } : null;
   }).filter(Boolean).sort((x, y) => y.n - x.n));
   const poTrips = f => Object.keys(f.seasons).filter(y => playoffResult(M.SE[y], f.id).made === true).length;
-  add('regular', '🎟️', 'Playoff regular', 'Most trips to the playoffs', '', tops(poTrips).map(x => ({ id: x.f.id, txt: `${x.v} playoff trips` })));
+  add('regular', '🎟️', 'Playoff regular', 'Most trips to the playoffs', '', tops(poTrips).map(x => ({ id: x.f.id, txt: `${x.v} playoff trips` })), top5(poTrips, v => `${v} playoff trips`));
   add('waiting', '⏳', 'Still waiting', 'Never won a title. Yet.', 'bad', L.filter(f => !f.titles.length && Object.keys(f.seasons).length >= 3).map(f => ({ id: f.id, txt: `${Object.keys(f.seasons).length} seasons and counting` })));
   add('basement', '🚽', 'Basement dweller', 'Finished dead last in the regular season', 'bad', L.map(f => { const ys = yearsOf((y, f) => f.seasons[y] && f.seasons[y].rank === M.SE[y].rows.length, f); return ys.length ? { id: f.id, txt: `${ys.length > 1 ? ys.length + '× · ' : ''}${ys.join(', ')}`, n: ys.length } : null; }).filter(Boolean).sort((x, y) => y.n - x.n));
 
   const D = recordData();
   const hi = D.high[0], lo = D.low[0];
-  if (hi) add('record', '🚀', 'Record setter', 'Highest score in league history', 'gold', [{ id: hi.id, txt: `${f2(hi.p)} · ${hi.y} Wk ${hi.w}` }]);
+  if (hi) add('record', '🚀', 'Record setter', 'Highest score in league history', 'gold', [{ id: hi.id, txt: `${f2(hi.p)} · ${hi.y} Wk ${hi.w}` }], D.high.map(x => ({ id: x.id, txt: `${f2(x.p)} · ${x.y} Wk ${x.w}` })));
   const club = {};
   for (const g of M.candidates) for (const [id, p, y, w] of [[g.a, g.ap, g.y, g.w], [g.b, g.bp, g.y, g.w]]) if (p >= 200) (club[id] ||= []).push(`${f2(p)} (${y})`);
   add('200', '💯', '200 Club', 'Scored 200+ in a single game', 'gold', Object.entries(club).map(([id, xs]) => ({ id, txt: xs.join(', ') })));
-  if (lo) add('rock', '🧱', 'Rock bottom', 'Lowest score in league history', 'bad', [{ id: lo.id, txt: `${f2(lo.p)} · ${lo.y} Wk ${lo.w}` }]);
+  if (lo) add('rock', '🧱', 'Rock bottom', 'Lowest score in league history', 'bad', [{ id: lo.id, txt: `${f2(lo.p)} · ${lo.y} Wk ${lo.w}` }], D.low.map(x => ({ id: x.id, txt: `${f2(x.p)} · ${x.y} Wk ${x.w}` })));
 
   const sk = res => { const by = {}; for (const s of M.streaks) if (s.res === res && s.n >= 7 && (!by[s.id] || s.n > by[s.id].n)) by[s.id] = s; return Object.values(by).sort((x, y) => y.n - x.n); };
   add('heater', '🔥', 'Heater', 'Won 7+ games in a row', '', sk('W').map(s => ({ id: s.id, txt: `${s.n} straight · ${s.start.y}${s.end.y !== s.start.y ? '–' + yy(s.end.y) : ''}` })));
   add('ice', '🧊', 'Ice cold', 'Lost 7+ games in a row', 'bad', sk('L').map(s => ({ id: s.id, txt: `${s.n} straight · ${s.start.y}${s.end.y !== s.start.y ? '–' + yy(s.end.y) : ''}` })));
 
-  add('machine', '📈', 'Points machine', 'Most points scored all-time', '', tops(f => f.pf).map(x => ({ id: x.f.id, txt: `${n0(x.v)} points` })));
-  add('bag', '🎯', 'Punching bag', 'Most points scored against, all-time', 'bad', tops(f => f.pa).map(x => ({ id: x.f.id, txt: `${n0(x.v)} points against` })));
-  add('horseshoe', '🍀', 'Horseshoe', 'Luckiest manager: more wins than their scores deserved', '', tops(f => f.luck).map(x => ({ id: x.f.id, txt: `${sgn(x.v)} wins of luck` })));
-  add('snakebit', '🌧️', 'Snakebit', 'Unluckiest manager: fewer wins than their scores deserved', 'bad', tops(f => f.luck, -1).map(x => ({ id: x.f.id, txt: `${sgn(x.v)} wins of luck` })));
+  add('machine', '📈', 'Points machine', 'Most points scored all-time', '', tops(f => f.pf).map(x => ({ id: x.f.id, txt: `${n0(x.v)} points` })), top5(f => f.pf, v => `${n0(v)} points`));
+  add('bag', '🎯', 'Punching bag', 'Most points scored against, all-time', 'bad', tops(f => f.pa).map(x => ({ id: x.f.id, txt: `${n0(x.v)} points against` })), top5(f => f.pa, v => `${n0(v)} points against`));
+  add('horseshoe', '🍀', 'Horseshoe', 'Luckiest manager: more wins than their scores deserved', '', tops(f => f.luck).map(x => ({ id: x.f.id, txt: `${sgn(x.v)} wins of luck` })), top5(lk, v => `${sgn(v)} wins of luck`));
+  add('snakebit', '🌧️', 'Snakebit', 'Unluckiest manager: fewer wins than their scores deserved', 'bad', tops(f => f.luck, -1).map(x => ({ id: x.f.id, txt: `${sgn(x.v)} wins of luck` })), top5(lk, v => `${sgn(v)} wins of luck`, -1));
   const benchOf = f => { const s = Object.values(f.seasons).filter(x => x.bench != null); return s.length ? s.reduce((a, x) => a + x.bench, 0) : null; };
-  add('bench', '🪑', 'Benched the wrong guy', 'Most points left on the bench, all-time', 'bad', tops(benchOf).map(x => ({ id: x.f.id, txt: `${n0(x.v)} bench points` })));
+  add('bench', '🪑', 'Benched the wrong guy', 'Most points left on the bench, all-time', 'bad', tops(benchOf).map(x => ({ id: x.f.id, txt: `${n0(x.v)} bench points` })), top5(benchOf, v => `${n0(v)} bench points`));
 
   const landlord = L.map(f => {
     const own = M.list.filter(o => o.id !== f.id).map(o => ({ o, r: M.hh[f.id]?.[o.id] })).filter(({ r }) => r && r.w + r.l + r.t >= 8 && pct(r.w, r.l, r.t) >= 0.7);
@@ -1761,8 +1793,9 @@ function computeBadges() {
   const tr = L.map(f => { const t = tradesFor(f.id); return t.length >= 3 ? { f, n: t.length, v: t.reduce((a, x) => a + x.margin, 0) } : null; }).filter(Boolean);
   if (tr.length >= 2) {
     const best = tr.reduce((x, y) => y.v > x.v ? y : x), worst = tr.reduce((x, y) => y.v < x.v ? y : x);
-    if (best.v > 0) add('shark', '🦈', 'Trade shark', 'Best net points from trades, all-time', '', [{ id: best.f.id, txt: `${sgn(best.v, 0)} pts over ${best.n} trades` }]);
-    if (worst.v < 0) add('fleeced', '🎣', 'Got fleeced', 'Worst net points from trades, all-time', 'bad', [{ id: worst.f.id, txt: `${sgn(worst.v, 0)} pts over ${worst.n} trades` }]);
+    const tb = dir => [...tr].sort((x, y) => dir * (y.v - x.v)).filter(x => dir * x.v > 0).slice(0, 5).map(x => ({ id: x.f.id, txt: `${sgn(x.v, 0)} pts over ${x.n} trades` }));
+    if (best.v > 0) add('shark', '🦈', 'Trade shark', 'Best net points from trades, all-time', '', [{ id: best.f.id, txt: `${sgn(best.v, 0)} pts over ${best.n} trades` }], tb(1));
+    if (worst.v < 0) add('fleeced', '🎣', 'Got fleeced', 'Worst net points from trades, all-time', 'bad', [{ id: worst.f.id, txt: `${sgn(worst.v, 0)} pts over ${worst.n} trades` }], tb(-1));
   }
 
   // "Gurley Guy": the non-kicker, non-defense player each manager has started the most
@@ -1786,7 +1819,8 @@ function renderTrophies() {
   let h = `<div class="ph"><div class="eyebrow">All-time</div><h1>Trophy Case</h1><p>${M.badges.length} badges, ${total} handed out. Some you want, some you really don't. They update on their own as new seasons come in.</p></div>`;
   h += SH('Most decorated', 'badges held') + `<div class="card"><div class="rlinks">${most.map(f => `<a href="${href(f.id)}">${av(f.id, 'sm')}${esc(mname(f.id))} <small>${count[f.id]}</small></a>`).join('')}</div></div>`;
   h += SH('Every badge') + `<div class="grid g3">${M.badges.map(b => `<div class="card tc ${b.tone}"><div class="tc-h"><div class="bi">${b.icon}</div><div><b>${esc(b.name)}</b><span>${esc(b.desc)}</span></div></div>
-    ${b.holders.map(x => `<div class="tc-r">${who(x.id, null, { sub: false })}<span class="x">${x.label && b.k === 'guy' ? `<b style="color:var(--ink)">${esc(x.label)}</b><br>` : ''}${x.html ? x.txt : esc(x.txt)}</span></div>`).join('')}</div>`).join('')}</div>`;
+    ${b.board?.length > 1 ? `<div class="tc-top">Top ${b.board.length}</div>` + b.board.map((x, i) => `<div class="tc-r${i ? '' : ' first'}"><span class="tc-n">${i + 1}</span>${who(x.id, null, { sub: false })}<span class="x">${esc(x.txt)}</span></div>`).join('') : ''}
+    ${b.board?.length > 1 ? '' : b.holders.map(x => `<div class="tc-r">${who(x.id, null, { sub: false })}<span class="x">${x.label && b.k === 'guy' ? `<b style="color:var(--ink)">${esc(x.label)}</b><br>` : ''}${x.html ? x.txt : esc(x.txt)}</span></div>`).join('')}</div>`).join('')}</div>`;
   $('p-trophies').innerHTML = h;
 }
 
@@ -2061,6 +2095,11 @@ document.addEventListener('click', e => {
   if (e.target.closest('#ff-all-players')) { ui.tf = ui.mid; ui.tsort = 's'; ui.tall = true; renderTeamExplorer(); location.hash = 'players'; setTimeout(() => $('tx')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60); return; }
   const vs = e.target.closest('[data-vs]');
   if (vs) { $('pick-a').value = vs.dataset.vs; if ($('pick-b').value === vs.dataset.vs) $('pick-b').value = M.list.find(f => f.id !== vs.dataset.vs).id; renderPicker(); }
+});
+$('p-home').addEventListener('change', e => { if (e.target.id === 'st-sort') setSort(e.target.value); });
+$('p-home').addEventListener('click', e => {
+  const th = e.target.closest('#home-stand th[data-st]');
+  if (th) setSort(th.dataset.st === 'luck' && ui.st === 'luck' ? 'unluck' : th.dataset.st);
 });
 $('pick-a').addEventListener('change', renderPicker);
 $('pick-b').addEventListener('change', renderPicker);
