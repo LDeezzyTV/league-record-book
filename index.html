@@ -152,6 +152,10 @@ a.tro:hover { border-color: rgba(242,193,78,.4); transform: translateY(-2px); }
 .tro .m { display: flex; align-items: center; gap: 8px; margin-top: auto; font-size: 12.5px; color: var(--ink2); }
 .tro.tbd { border-style: dashed; background: transparent; }
 .tro.tbd .y { color: var(--dim); }
+.tro.shame { background: linear-gradient(180deg, rgba(229,72,77,.07), #0d1119); border-color: rgba(229,72,77,.22); }
+.tro.shame .y { color: #f87171; }
+.tro.shame.tbd { background: transparent; }
+.tro.shame.tbd .y { color: var(--dim); }
 
 /* ---------- tables */
 .tbl-wrap { overflow-x: auto; }
@@ -984,6 +988,17 @@ function renderHome() {
     const id = champs[y];
     if (!id) return `<a class="tro tbd" href="#seasons/${y}"><div class="y">${y}</div><div class="t muted">${M.SE[y]?.src === 'Sleeper' ? (M.SE[y].final ? 'Playoffs underway' : 'Season in progress') : 'Champion not recorded'}</div><div class="m"><span class="av sm unk">?</span>TBD</div></a>`;
     return `<a class="tro" href="#seasons/${y}"><div class="y">${y}</div><div class="t">${esc(M.fr[id].names[y] || cur(id))}</div><div class="m">${av(id, 'sm')}<span>${esc(mname(id) || 'owner unknown')}</span></div></a>`;
+  }).join('')}</div>`;
+
+  // hall of shame: last place in the regular season, every year
+  const lastY = troY.filter(y => M.SE[y]?.rows?.length);
+  const lastCount = {};
+  for (const y of lastY) if (M.SE[y].final) { const r = M.SE[y].rows[M.SE[y].rows.length - 1]; lastCount[r.id] = (lastCount[r.id] || 0) + 1; }
+  const worst = Object.entries(lastCount).sort((a, b) => b[1] - a[1])[0];
+  h += SH('Hall of shame', `last place in the regular season${worst && worst[1] > 1 ? ` · ${esc(mname(worst[0]) || cur(worst[0]))} leads with ${worst[1]}` : ''}`) + `<div class="trophies">${lastY.map(y => {
+    const se = M.SE[y], r = se.rows[se.rows.length - 1];
+    if (!se.final) return `<a class="tro tbd shame" href="#seasons/${y}"><div class="y">${y}</div><div class="t muted">Season in progress</div><div class="m"><span class="av sm unk">?</span>TBD</div></a>`;
+    return `<a class="tro shame" href="#seasons/${y}"><div class="y">${y}</div><div class="t">${esc(r.name)}</div><div class="m">${av(r.id, 'sm')}<span>${esc(mname(r.id) || 'owner unknown')} · ${rec(r.w, r.l, r.t)}</span></div></a>`;
   }).join('')}</div>`;
 
   // standings
